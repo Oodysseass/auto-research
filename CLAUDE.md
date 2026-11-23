@@ -38,7 +38,7 @@ The short version:
 - Write like a cryptographer: words mean specific things, and the logic follows step by step.
 - Headings are plain noun phrases, never sentences, claims or hooks.
 - LaTeX: FC format (`llncs`, `splncs04`); project macros always; `\Cref{}` only; label
-  prefixes `def. lem. cor. thm. asm. rem. alg. sec. fig. line.`; one algorithm per file in
+  prefixes `def. lem. cor. thm. asm. rem. alg. sec. fig. tab. line.`; one algorithm per file in
   `algorithms/`; build with `latexmk -synctex=1 -pdf -outdir=output main.tex`.
 
 ## Code

@@ -115,6 +115,9 @@ Never Ctrl+C a running session: you cannot tell whether the thread finished. Ins
   resumes from there.
 - `rw --one`: decide up front that it does one thread.
 
+A plain `kill <pid>` of the `rw` process, or closing its terminal window, now counts as `rw stop` too. Never `kill -9`:
+that takes the running session down with it.
+
 You get a notification at every finished thread, at every stop, at the usage limit (it waits and resumes by itself) and
 on errors, so you never need to watch the terminal. `rw` also stops by itself when no committed thread is left, on an error
 a human must fix, at `--stop-before`, or if you quit its Claude session.
@@ -157,7 +160,8 @@ trailing "Refs:" so you can ask `/why` about them.
 | checkpoint screen, then "Make these provisional decisions final?" | a batch of choices taken provisionally | "Review individually" if any surprises you; a reversal re-queues the work that depended on it |
 | approval summary, then an approval question | end of a milestone, or the model, contract or main statements | read "Review findings" and above all "What remains uncertain"; approve only what you would sign |
 | capture dialog (tick boxes) | ideas, questions, dead ends, decisions from the discussion | tick only what you would want to see again in a month |
-| short summary after a commitment (Changed, Review, Uncertain, Commits) | the work is done and committed | open the changed sections; note anything provisional or not checked |
+| short summary after a commitment (Changed, Review, Uncertain, Commits, Usage) | the work is done | open the changed sections; note anything provisional or not checked |
+| "Approve this thread's changes to the paper?" with a list of what changed per section | end of a thread or commitment; its commits become one commit on your branch | read the changed sections (or `git diff`); approve, keep working (say what to fix), or set aside (kept on a local branch, the paper goes back) |
 | "Capture pending from an earlier session" | the last session ended without saving the discussion | yes if it was a real discussion |
 | "Unprocessed inputs in resources/" | you dropped files | confirm what it says each file is about |
 
@@ -173,9 +177,10 @@ When you disagree with the recommendation, pick another option or "Other" and sa
 3. Anything outside the workflow's view (a `git stash`, an email, a call with the client): tell a session, so it is recorded.
 
 **What you check.**
-1. Commits in your project repo before you push. The workflow commits locally on your branch and never pushes. Read
-   `git log` and the diff, then push. If you want every project commit asked first, add the row
-   "A commit in the project repo | blocking" to the project's `.work/approvals.md` (ask a session to do it).
+1. The paper changes of each thread, when it asks for approval. While a thread runs, the workflow commits locally;
+   when you approve, those commits become one commit on your branch, with a message in your style. Push only after that
+   (`rw status` says when commits are still waiting). The workflow never pushes. If a commit of yours or a coauthor's
+   lands in between, or you pushed early, it does not combine them and tells you.
 2. The model and the main statements at approval time: the most expensive things to get wrong. Read them in full.
 3. Claim statuses before you rely on them: `verified` (passed conformance, proof check, counterexample search, and Codex for
    main results), `checked`, `provisional` (waits on a decision of yours), `legacy-unverified` (from before the workflow),
@@ -223,8 +228,21 @@ rounds. If a session asks you about those, it is a bug.
 | G4 style | your writing style (the `academic-writing` skill) |
 | G5 you | approvals per `.work/approvals.md` |
 
-Prose changes run G0, G1, G4. Statements, proofs, the model and findings run G0 to G4, with G3 for main results and
-deliverables. Reviewers never see the producer's reasoning, only the artifact and the binding files.
+How hard a thread is checked is its **review depth**, shown on the agenda and changeable there
+(`/agenda check T5 thoroughly`, `/agenda T2 is just a rewrite`):
+
+| Depth | For | What runs | Rounds |
+|---|---|---|---|
+| light | rewrites, prose, restructuring | conformance (including "does it still say the same thing" against the text at the thread start) and style, together; the assumption check is added only if a result, the model or the glossary changed | at most 2 |
+| standard | new definitions, statements, proofs, designs | all checks at once on one draft, one revision, then only the checks that found something | at most 3 |
+| thorough | main theorems, final deliverables, `full:` | every check in order, two clean rounds, Codex | at most 5 |
+
+New threads get a depth automatically (a rewrite is light). Lint and build are the writer's own check before review; a
+lint finding the writer rejects is recorded once and never comes back. Fixing wording never restarts the other checks;
+changing what a result states does. Reviewers never see the producer's reasoning, only the artifact and the binding files.
+
+Each finished thread ends with one line like "Usage of T1 (information only): about 6% of your 5-hour limit, 5 agent
+dispatches". `/wstatus` shows it too.
 
 ## Files in a project
 

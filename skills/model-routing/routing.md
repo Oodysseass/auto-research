@@ -4,7 +4,8 @@
 
 Default tiers for Claude are set in two places. Per-call overrides (below) change a tier for one dispatch only.
 
-- Orchestrator: the `RW_MODEL=... RW_EFFORT=...` line in `~/dotclaude/bin/rw` (default `claude-opus-5-5`, `high`).
+- Orchestrator: the `RW_MODEL=... RW_EFFORT=...` line in `~/dotclaude/bin/rw` (default `claude-opus-5-5`, `medium`;
+  the review bookkeeping is scripted: `review_round.py`, `review_status.py`, `repos.py squash`).
   `rw` starts `claude --model "$RW_MODEL" --effort "$RW_EFFORT" /orch`. A session started with plain `claude` runs on the global default instead.
 - Agents: the `model` and `effort` frontmatter of each base file in `~/dotclaude/agents/`.
   The `-mythos` variants are generated: their tier is the `MODEL` and `EFFORT` constants in `scripts/build_mythos_variants.py`.
@@ -79,7 +80,7 @@ or when the brief marks the task as hard. `prover` moves to `prover-mythos` when
 
 | Agent | Gate | Default | Ladder |
 |---|---|---|---|
-| conformance-reviewer | G1 | Opus, medium | `conformance-reviewer` -> `conformance-reviewer` with `effort: high` |
+| conformance-reviewer | G1 | Sonnet, medium for light and standard depth; Opus, medium for thorough | `conformance-reviewer` -> `conformance-reviewer` with `model: opus` -> `effort: high` |
 | assumption-auditor | G2 | Opus, high | `assumption-auditor` -> `assumption-auditor` with `effort: max` |
 | proof-checker | G2 | Opus, high | `proof-checker` -> `proof-checker-mythos`. Main theorem: final check always at `proof-checker-mythos` |
 | counterexample-hunter | G2 | Sonnet, high | `counterexample-hunter` -> `counterexample-hunter` with `model: opus, effort: high` -> `counterexample-hunter-mythos` |

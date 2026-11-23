@@ -15,6 +15,9 @@ File name: `briefs/<id>.md`, with `<id>` = `<stage>-<short-slug>`, e.g. `S4-safe
 - critical: <yes | no>  (main theorem, design, or final deliverable)
 - main theorem: <yes | no>
 - gates: <from the playbook stage, e.g. G0, G1, G2[assumption-auditor proof-checker], G3>
+- depth: <light | standard | thorough>  (review depth of the thread; review-gates skill)
+- base: <project>+<.work> revision at the thread start (`repos.py rev`)
+- depth from round: <only when a brief with review rounds changes depth: the first round at the new depth>
 
 ## Goal
 
@@ -37,7 +40,10 @@ Each criterion traces to requirement IDs (R-IDs) or claim IDs (C-IDs).
 ## Constraints
 
 - Assumptions in force: <A1, A2>
-- Style: academic-writing skill; project glossary and macros.
+- Style: academic-writing skill; project glossary and macros. Write in the human's style from the first draft: style
+  findings come in the first review round, together with the other checks.
+- Before handing over: `python3 ~/dotclaude/scripts/lint_tex.py --build --out <file>`; fix what you agree with; for a
+  finding you reject, `lint_tex.py --accept <issue-id> --from <file> --reason "<why>"`. Lint is not a review round.
 - Out of bounds: <anything this brief must not touch>
 
 ## Budget

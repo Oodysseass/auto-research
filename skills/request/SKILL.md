@@ -66,7 +66,7 @@ Workspace files the prompt names inside the project are references, not attachme
 ## 3. Execute
 
 1. Gates: `python3 $R gates --kind <prose|technical> [--tex] [--critical] [--mode <mode>]`. It prints the brief's
-   `- gates:` and `- critical:` lines. prose: G0, G1, G4. technical: G0 to G2 and G4, G3 if critical. quick: G0, G1.
+   `- gates:`, `- critical:` and `- depth:` lines (prose and rewrites: light). Add `- base: <rev before>` to the brief. prose: G0, G1, G4. technical: G0 to G2 and G4, G3 if critical. quick: G0, G1.
    full: G0 to G4. G0 only when a `.tex` file changes. G5 only through a card from step 2.
 2. One brief per artifact, from `.work/briefs/_template.md`, id `RQ<n>-<slug>`, `- stage: request RQ<n>`,
    `- request: RQ<n>`, gates and critical from step 1, acceptance criteria traced to the request (`BRIEF.md#RQ<n>`)
@@ -82,6 +82,11 @@ Workspace files the prompt names inside the project are references, not attachme
    `python3 $R set RQ<n> claims=<C-IDs> decisions=<D-IDs>` as they arise.
 
 ## 4. Report
+
+0. Paper changes: if the request committed in the project repo, the same approval as the orch skill's thread end
+   (step 9): diff since `rev before`, a blocking card, then `repos.py squash --since <rev before> -m "<message>"`,
+   or keep working, or set aside. Usage line: `budgets.py usage --thread RQ<n>` (marks: `budgets.py mark --thread
+   RQ<n> start` at step 1, `end` here).
 
 1. `claims.md` final statuses. `state.md`: `updated`, "Pending decisions", and under "Next actions" anything the
    request leaves open; the stage and playbook lines stay as they are. `decisions.md`: one entry

@@ -141,6 +141,11 @@ def status_lines(root):
         out.append("stop requested: " + ("after the current review round" if s["when"] == "round" else
                                          "after the current thread") + f" (asked {s['time']})")
     out.append(f"inbox: {n} item(s) waiting for the next rw session" if n else "inbox: empty")
+    tc = Path(root) / RW_DIR / "thread-commits"
+    k = len([x for x in tc.read_text().splitlines() if x.strip()]) if tc.is_file() else 0
+    if k:
+        out.append(f"paper: {k} workflow commit(s) waiting for the thread's approval; they become one commit then. "
+                   "Do not push before that.")
     return out
 
 

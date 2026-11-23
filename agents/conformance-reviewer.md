@@ -34,7 +34,12 @@ Earlier rounds of your own report and the producer responses for this artifact.
 5. Claim strength. No sentence states a claim stronger than its status. A `draft` or `checked` result written as proven is blocking; a `refuted` result cited as true is blocking.
 6. Terminology and notation. Glossary terms only, no synonyms. Project macros wherever one exists. Notation conventions of the glossary (indexing, prefix, length vs height).
 7. Output format. Files, locations and formats are those the brief names.
-8. G1 checks. Every row of the contract's `## G1 checks` table, by ID. A P-ID fails if the artifact contradicts or reframes the expected answer
+8. Meaning preserved (when the brief has `- base:` and the thread rewrites existing text). Compare each artifact file with
+   its version at the base (`git show <project rev>:<path>` in the project repo, path relative to the repo root). Every
+   definition, statement, result, assumption and stated limit must say the same after the rewrite; wording, order and
+   length may change. A changed meaning is `blocking`, a dropped result or limit is `major`. Quote both versions.
+   Style is not yours here: the style check runs in the same round.
+9. G1 checks. Every row of the contract's `## G1 checks` table, by ID. A P-ID fails if the artifact contradicts or reframes the expected answer
    in the project brief (`resources/BRIEF.md`) without stating the difference and flagging it for the human. An N-ID fails if the artifact pursues the excluded item.
    A failed N-ID is `blocking`; a failed P-ID is `major`. Put the check ID in `evidence`.
 

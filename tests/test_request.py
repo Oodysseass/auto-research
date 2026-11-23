@@ -227,9 +227,10 @@ def test_text_file_fallback(env, tmp_path, proj):
 # ---------- gates ----------
 
 @pytest.mark.parametrize("args, want, crit", [
-    (["--kind", "prose", "--tex"], "G0, G1, G4", "no"),
+    (["--kind", "prose", "--tex"], "G1, G4", "no"),
     (["--kind", "prose", "--tex", "--critical"], "G0, G1, G4", "no"),
-    (["--kind", "technical", "--tex"], "G0, G1, G2, G4", "no"),
+    (["--kind", "technical", "--tex"], "G1, G2, G4", "no"),
+    (["--kind", "technical", "--tex", "--depth", "thorough"], "G0, G1, G2, G4", "no"),
     (["--kind", "technical", "--tex", "--critical"], "G0, G1, G2, G3, G4", "yes"),
     (["--kind", "technical"], "G1, G2, G4", "no"),
     (["--kind", "technical", "--tex", "--critical", "--mode", "quick"], "G0, G1", "no"),
@@ -237,12 +238,13 @@ def test_text_file_fallback(env, tmp_path, proj):
 ])
 def test_gates(env, proj, args, want, crit):
     r = run(env, proj, "gates", *args)
-    assert r.stdout.splitlines() == [f"- gates: {want}", f"- critical: {crit}"]
+    assert r.stdout.splitlines()[:2] == [f"- gates: {want}", f"- critical: {crit}"]
+    assert r.stdout.splitlines()[2].startswith("- depth: ")
 
 
-def test_prose_only_request_runs_g0_g1_g4(env, proj):
+def test_prose_request_is_light(env, proj):
     out = run(env, proj, "gates", "--kind", "prose", "--tex").stdout
-    assert "G2" not in out and "G3" not in out and "- gates: G0, G1, G4" in out
+    assert "G2" not in out and "G3" not in out and "- gates: G1, G4" in out and "- depth: light" in out
 
 
 # ---------- raise: scope and deliverables ----------
@@ -409,3 +411,15 @@ def test_project_update_moves_untracked_stubs(env, proj):
     assert r.returncode == 0 and "moved 1 capture stub" in r.stdout
     assert (proj / ".work" / ".rw" / "stubs" / "20261118-1937-abc-stub.md").is_file()
     assert not (proj / ".work" / "sessions" / "20261118-1937-abc-stub.md").exists()
+
+
+def test_project_update_turns_commit_row_into_thread_row(env, proj):
+    (proj / "CLAUDE.md").write_text("# Project\n\n## Working mode\n\nx\n")
+    tpl = (ROOT / "templates" / "project" / ".work" / "approvals.md").read_text()
+    old = tpl.replace("| A thread's changes to the paper, before they become one commit | blocking |",
+                      "| A commit in the project repo (the exact message and files shown first) | blocking |")
+    (proj / ".work" / "approvals.md").write_text(old)
+    r = subprocess.run([sys.executable, str(UPD), "--root", str(proj), "--no-commit"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    t = (proj / ".work" / "approvals.md").read_text()
+    assert "A commit in the project repo" not in t and t.count("A thread's changes to the paper") == 1

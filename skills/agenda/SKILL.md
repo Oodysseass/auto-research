@@ -25,6 +25,9 @@ rules card 15: plain words, IDs only in a trailing `Refs:`.
    - New threads: `add --title ... --goal ... [--covers <R-, DL- IDs it serves>]`, `committed` unless the human says to
      explore it first. Write goals in the human's terms (the section, what it should contain).
    - Reorder, park, resume: `move`, `set T<n> status=parked|committed`.
+   - Review depth in the human's words ("check T5 thoroughly", "T2 is just a rewrite"): `set T<n> depth=thorough|light|standard`.
+     Show the depth in the table. Light: rewrites (meaning and style checked, at most 2 rounds); standard: new technical
+     content; thorough: main results and deliverables.
    - Threads the new plan replaces ("clean up the slate", "instead of"): `drop T<n> --reason "<replaced by ...>"`. If it is
      unclear whether an old open thread is replaced, ask once, in one dialog that lists them in plain words
      (options: drop them, park them, keep them).

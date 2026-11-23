@@ -6,6 +6,11 @@ Usage:
   budgets.py log --root R --stage-type T --brief B --role ROLE --tokens N [--session S]
                                          append one dispatch to R/.work/usage.tsv and to the global log
   budgets.py recalibrate                 rewrite budgets.json from the global log
+  budgets.py mark --root R --thread T (start|end)
+                                         record the 5-hour subscription limit percentage now (from the status-line
+                                         cache of the newest session in this project) for thread T
+  budgets.py usage --root R --thread T   one line for the human, information only: share of the 5-hour limit between
+                                         the thread's marks, agent dispatches and their tokens (briefs named `T-...`)
 
 Files:
   skills/model-routing/budgets.default.json   defaults, tracked
@@ -27,6 +32,76 @@ DEFAULTS = ROUTING / "budgets.default.json"
 HEADER = "time\tsession\tstage_type\tbrief\trole\ttokens\n"
 GLOBAL_HEADER = "time\tproject\tstage_type\tbrief\trole\ttokens\n"
 MIN_SAMPLES = 3
+
+
+def hooks_state_dir():
+    import tempfile
+    return Path(os.environ.get("RW_HOOKS_STATE_DIR", Path(tempfile.gettempdir()) / "rw-hooks"))
+
+
+def limit_now(root):
+    """(used_percentage, resets_at) of the 5-hour limit from the newest status-line cache of a session in `root`."""
+    import json
+    root = Path(root).resolve()
+    best = None
+    for f in hooks_state_dir().glob("*.status.json"):
+        try:
+            d = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        ws = d.get("workspace") or {}
+        dirs = {str(Path(x).resolve()) for x in (d.get("cwd"), ws.get("current_dir"), ws.get("project_dir")) if x}
+        if str(root) not in dirs:
+            continue
+        w = (d.get("rate_limits") or {}).get("five_hour") or {}
+        if w.get("used_percentage") is None:
+            continue
+        m = f.stat().st_mtime
+        if best is None or m > best[0]:
+            best = (m, float(w["used_percentage"]), w.get("resets_at"))
+    return (best[1], best[2]) if best else (None, None)
+
+
+def marks_path(root):
+    return Path(root) / ".work" / ".rw" / "usage-marks.json"
+
+
+def mark(root, thread, which):
+    import json
+    pct, resets = limit_now(root)
+    p = marks_path(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        data = json.loads(p.read_text())
+    except (OSError, ValueError):
+        data = {}
+    data.setdefault(thread, {})[which] = {"pct": pct, "resets_at": resets, "time": datetime.now().isoformat(timespec="seconds")}
+    p.write_text(json.dumps(data, indent=2) + "\n")
+    return pct
+
+
+def usage_line(root, thread):
+    import json
+    try:
+        m = json.loads(marks_path(root).read_text()).get(thread, {})
+    except (OSError, ValueError):
+        m = {}
+    n = tok = 0
+    p = Path(root) / ".work" / "usage.tsv"
+    for line in p.read_text().splitlines()[1:] if p.is_file() else []:
+        c = line.split("\t")
+        if len(c) >= 6 and (c[3] == thread or c[3].startswith(thread + "-")) and c[5].isdigit():
+            n, tok = n + 1, tok + int(c[5])
+    parts = []
+    s, e = m.get("start") or {}, m.get("end") or {}
+    if s.get("pct") is not None and e.get("pct") is not None:
+        if s.get("resets_at") and e.get("resets_at") and s["resets_at"] != e["resets_at"]:
+            share = (100 - s["pct"]) + e["pct"]
+            parts.append(f"about {share:.0f}% of your 5-hour limit (across a reset)")
+        else:
+            parts.append(f"about {max(e['pct'] - s['pct'], 0):.0f}% of your 5-hour limit")
+    parts.append(f"{n} agent dispatches" + (f", {tok // 1000}k tokens in agents" if tok else ""))
+    return f"Usage of {thread} (information only): " + ", ".join(parts) + "."
 
 
 def calibrated_path():
@@ -108,7 +183,17 @@ def main(argv=None):
         p.add_argument(k, required=True)
     p.add_argument("--session", default="-")
     sub.add_parser("recalibrate")
+    p = sub.add_parser("mark"); p.add_argument("--root", default="."); p.add_argument("--thread", required=True)
+    p.add_argument("which", choices=("start", "end"))
+    p = sub.add_parser("usage"); p.add_argument("--root", default="."); p.add_argument("--thread", required=True)
     a = ap.parse_args(argv)
+    if a.cmd == "mark":
+        pct = mark(a.root, a.thread, a.which)
+        print(f"{a.thread} {a.which}: " + (f"{pct:.0f}% of the 5-hour limit used" if pct is not None else "limit unknown"))
+        return 0
+    if a.cmd == "usage":
+        print(usage_line(a.root, a.thread))
+        return 0
     if a.cmd == "get":
         print(get(a.stage_type))
     elif a.cmd == "log":

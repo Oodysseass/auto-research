@@ -72,3 +72,15 @@ def test_title_with_bar_survives(root):
 def test_next_without_agenda_is_an_error(root):
     r = run(root, "next")
     assert r.returncode == 2 and "project_update.py" in r.stderr
+
+
+def test_depth_field(root):
+    run(root, "seed", "--playbook", "open-ended")
+    t = json.loads(run(root, "list", "--json").stdout)[0]
+    assert t["depth"] == "auto"
+    assert run(root, "set", "T1", "depth=light").returncode == 0
+    assert json.loads(run(root, "list", "--json").stdout)[0]["depth"] == "light"
+    assert run(root, "set", "T1", "depth=deep").returncode == 2
+    n = run(root, "add", "--title", "Rewrite intro", "--goal", "g", "--depth", "light").stdout.strip()
+    assert {x["id"]: x for x in json.loads(run(root, "list", "--json").stdout)}[n]["depth"] == "light"
+    assert run(root, "lint").returncode == 0

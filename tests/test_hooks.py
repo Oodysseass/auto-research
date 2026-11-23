@@ -360,3 +360,32 @@ def test_soft_stop_reaches_orchestrator(env, proj):
     out = hook(env, "post-agent", agent_call(), RW_LOOP="1", RW_RUN="r1")
     assert "stopped on request" in ctx(out)
     assert hook(env, "post-agent", agent_call()) == ""  # outside rw: nothing
+
+
+def notice(tid, tokens):
+    body = (f"<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>{tid}</tool-use-id>\n<status>completed</status>\n"
+            f"<usage><subagent_tokens>{tokens}</subagent_tokens><tool_uses>3</tool_uses></usage>\n</task-notification>")
+    return {"type": "user", "message": {"role": "user", "content": body}}
+
+
+def dispatch(tid, prompt="Brief: .work/briefs/S4-model.md", role="conformance-reviewer"):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": tid, "name": "Agent", "input": {"subagent_type": role, "prompt": prompt}}]}}
+
+
+def test_usage_from_task_notifications(env, proj, tmp_path):
+    start(env)
+    t = transcript(tmp_path, dispatch("toolu_A"), dispatch("toolu_B", role="style-reviewer"),
+                   notice("toolu_A", 40000), notice("toolu_B", 25000))
+    hook(env, "stop", {"session_id": "s1", "transcript_path": t})
+    hook(env, "stop", {"session_id": "s1", "transcript_path": t})  # logged once
+    rows = [r.split("\t") for r in (proj / ".work/usage.tsv").read_text().splitlines()[1:]]
+    assert sorted((r[3], r[4], r[5]) for r in rows) == [("S4-model", "conformance-reviewer", "40000"),
+                                                       ("S4-model", "style-reviewer", "25000")]
+    t = transcript(tmp_path, dispatch("toolu_A"), notice("toolu_A", 40000), notice("toolu_A", 52000))  # resumed agent
+    hook(env, "stop", {"session_id": "s1", "transcript_path": t})
+    rows = (proj / ".work/usage.tsv").read_text().splitlines()[1:]
+    assert len(rows) == 3 and rows[-1].endswith("\t12000")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import budgets
+    assert "3 agent dispatches, 77k tokens" in budgets.usage_line(proj, "S4")

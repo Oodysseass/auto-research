@@ -27,6 +27,7 @@ system (tokens, budgets, model tiers, effort levels, review round counts, file f
 | Each milestone or final deliverable | blocking |
 | Deleting or overwriting existing files | blocking |
 | Deadlock unresolved by the arbiters, on a main theorem | blocking |
+| A thread's changes to the paper, before they become one commit | blocking |
 | `model.md`, and model details after approval | checkpoint |
 | Definitions and property statements | checkpoint |
 | Lemma statements (not main theorems) | checkpoint |

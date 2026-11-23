@@ -7,6 +7,7 @@ Block format:
   - goal: <one line>
   - stage: <playbook stage ID it runs, e.g. S4 | none>
   - covers: <R-, DL-, C-IDs it serves | none>
+  - depth: <light | standard | thorough | auto>   review depth; auto: the orchestrator decides at thread start
   - next: <next concrete step | none>
   - added: <YYYY-MM-DD> (<intake | RQ<n> | conversation | migration>)
   - note: <optional; drop reasons and status history are appended here>
@@ -18,7 +19,7 @@ Usage (run from the project root, or pass --root):
   agenda.py add --title T --goal G [--stage S<n>] [--covers IDS] [--status exploring|committed] [--source S]
                 [--top | --before T<n> | --after T<n>]        (default: after the last open thread)
   agenda.py move T<n> (--top | --bottom | --before T<m> | --after T<m>)
-  agenda.py set T<n> [status=S] [next=TEXT] [goal=TEXT] [covers=IDS] [title=TEXT]
+  agenda.py set T<n> [status=S] [next=TEXT] [goal=TEXT] [covers=IDS] [title=TEXT] [depth=light|standard|thorough|auto]
   agenda.py drop T<n> --reason R        status dropped, reason kept in the note; the block stays
   agenda.py seed --playbook NAME [--current S<n>]
                                         create threads.md from a playbook's stages (intake, migration): one committed
@@ -43,7 +44,8 @@ THREADS = Path(".work") / "threads.md"
 PLAYBOOKS = Path(__file__).resolve().parent.parent / "skills" / "intake" / "playbooks"
 STATUSES = ("exploring", "committed", "parked", "done", "dropped")
 OPEN = ("exploring", "committed", "parked")
-FIELDS = ("goal", "stage", "covers", "next", "added", "note")
+FIELDS = ("goal", "stage", "covers", "depth", "next", "added", "note")
+DEPTHS = ("light", "standard", "thorough", "auto")
 HEAD = re.compile(r"^## (T\d+) \| (.+?) \| (\S+)\s*$")
 PREAMBLE = """# Threads
 
@@ -88,7 +90,7 @@ def render(pre, threads):
         out.append(f"## {t['id']} | {t['title']} | {t['status']}")
         for f in FIELDS:
             if t.get(f) or f != "note":
-                out.append(f"- {f}: {t.get(f) or 'none'}")
+                out.append(f"- {f}: {t.get(f) or ('auto' if f == 'depth' else 'none')}")
         out.append("")
     return "\n".join(out).rstrip("\n") + "\n"
 
@@ -170,7 +172,7 @@ def do_add(root, a):
     if a.status not in ("exploring", "committed"):
         raise UsageError("a new thread is exploring or committed")
     t = {"id": next_id(threads), "title": clean(a.title), "status": a.status, "goal": clean(a.goal),
-         "stage": a.stage or "none", "covers": a.covers or "none", "next": "none",
+         "stage": a.stage or "none", "covers": a.covers or "none", "depth": a.depth, "next": "none",
          "added": f"{date.today().isoformat()} ({a.source})"}
     at = position(threads, a)
     if at is None:
@@ -214,6 +216,10 @@ def do_set(root, a):
                 raise UsageError("use `drop` with a reason")
             note(t, f"{t['status']} -> {v}")
             t["status"] = v
+        elif k == "depth":
+            if v not in DEPTHS:
+                raise UsageError(f"depth must be one of {', '.join(DEPTHS)}")
+            t[k] = v
         elif k in ("next", "goal", "covers", "title", "stage"):
             t[k] = v or "none"
         else:
@@ -264,7 +270,7 @@ def do_seed(root, playbook, current, source="intake"):
     today = date.today().isoformat()
     for n, (sid, title, goal) in enumerate(stages):
         threads.append({"id": f"T{n + 1}", "title": title, "status": "done" if n < cut else "committed", "goal": goal,
-                        "stage": sid, "covers": "none", "next": "none", "added": f"{today} ({source})"})
+                        "stage": sid, "covers": "none", "depth": "auto", "next": "none", "added": f"{today} ({source})"})
     save(root, pre, threads)
     print(f"{len(threads)} threads from playbook {playbook}" + (f", before {current} done" if current else ""))
     return 0
@@ -286,6 +292,8 @@ def lint(root):
         seen.add(t["id"])
         if t["status"] not in STATUSES:
             errs.append(f"{t['id']}: bad status {t['status']!r}")
+        if t.get("depth") not in (None,) + DEPTHS:
+            errs.append(f"{t['id']}: bad depth {t['depth']!r}")
         for f in ("goal", "stage", "covers", "next", "added"):
             if not t.get(f):
                 errs.append(f"{t['id']}: missing {f}")
@@ -309,6 +317,7 @@ def main(argv=None):
     p = sub.add_parser("add")
     p.add_argument("--title", required=True); p.add_argument("--goal", required=True); p.add_argument("--stage")
     p.add_argument("--covers"); p.add_argument("--status", default="committed"); p.add_argument("--source", default="conversation")
+    p.add_argument("--depth", choices=DEPTHS, default="auto")
     where(p)
     p = sub.add_parser("move"); p.add_argument("id"); where(p)
     p = sub.add_parser("set"); p.add_argument("id"); p.add_argument("pairs", nargs="+")

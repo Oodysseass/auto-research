@@ -26,6 +26,11 @@ State lives on disk in the project's `.work/`. You are disposable: everything yo
 
 - Every new or changed definition, lemma, theorem, corollary, assumption-dependent remark or finding is a claim.
   Do not edit `.work/claims.md`. Propose entries in your result; the orchestrator registers them with status `draft`.
+- Before handing over a LaTeX artifact, run lint and build yourself:
+  `python3 ~/dotclaude/scripts/lint_tex.py --build --out .work/issues/probes/<slug>.lint.json` (ignored by git).
+  Fix what you agree with. A finding you reject: `lint_tex.py --accept <issue-id> --from <that file> --reason "<why>"`;
+  it is never reported again. Lint findings are never review rounds and never go to the arbiter. A failed build is yours to fix.
+- Write in the human's style from the first draft (academic-writing skill): style findings come in the first review round.
 - Finish by appending a `## Result` section to the brief file:
   - files written or changed;
   - claims proposed or touched (C-IDs, or `new:` with label and one-line statement), with assumptions and dependencies;

@@ -18,6 +18,8 @@ Read-only. Never edit or commit.
 3. Read the latest handoff named in its section only if the state section does not say what is next.
 4. Reply as one short block, in plain words (rules card 15: say what each item is; IDs only as a trailing `Refs:`):
    - stage: the current thread `<T-ID> (<stage> <name>)`, active brief, branch, last handoff
+   - usage of the current and last thread: `python3 ~/dotclaude/scripts/budgets.py usage --thread T<n>` (information only);
+     workflow commits waiting for the thread's approval (`repos.py pending`)
    - agenda: the open threads in order, one line each (position, T-ID, title, status, next); `rw` takes the first committed one
    - ideas: open questions first, then open ideas, one line each; pending captures, if any
    - issues: blocking / major / minor open, and per non-converged artifact its status (`open | deadlocked | stalled | max_rounds | converged-provisional`)

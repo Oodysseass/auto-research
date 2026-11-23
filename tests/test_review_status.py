@@ -453,3 +453,65 @@ def test_clean_round_without_hashes_does_not_converge(tmp_path):
     o = review_status.analyse(root / ".work" / "issues", "lemma")["overall"]
     assert o["status"] == "open" and "no content hashes" in json.dumps(review_status.analyse(
         root / ".work" / "issues", "lemma"))
+
+
+def set_depth(root, depth, gates=None, base=None):
+    b = root / ".work/briefs/S1-lemma.md"
+    extra = f"- depth: {depth}\n" + (f"- gates: {gates}\n" if gates else "") + (f"- base: {base}\n" if base else "")
+    b.write_text(b.read_text().replace("- rounds: 5\n", "- rounds: 5\n" + extra))
+
+
+def test_prose_edit_keeps_clean_rounds_in_light_and_standard(tmp_path):
+    assert analyse_at(case_copy(tmp_path / "thorough", "edit-after-clean"))["overall"]["status"] != "converged"
+    for depth in ("light", "standard"):
+        root = case_copy(tmp_path / depth, "edit-after-clean")
+        set_depth(root, depth)
+        assert analyse_at(root)["overall"]["status"] == "converged", depth
+
+
+def test_model_edit_still_voids_in_light(tmp_path):
+    root = case_copy(tmp_path, "model-changed-after-clean")
+    set_depth(root, "light")
+    assert analyse_at(root)["overall"]["status"] != "converged"
+
+
+def test_parallel_run_list_and_no_g0(tmp_path):
+    root = case_copy(tmp_path, "open")
+    set_depth(root, "standard", gates="G0, G1, G2[assumption-auditor], G4")
+    res = analyse_at(root)
+    assert "G0" not in res["gates"] and res["depth"] == "standard"
+    o = res["overall"]
+    assert o["action"] == "run" and {g for g, _ in o["run_now"]} == {"G1", "G2", "G4"}
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_status.py"), str(root / ".work/issues"), "lemma"],
+                         capture_output=True, text=True).stdout
+    assert "overall: open -> run G1 conformance-reviewer, G2 assumption-auditor, G4 style-reviewer" in out
+
+
+def test_round_limits_by_depth(tmp_path):
+    for depth, cap in (("light", 2), ("standard", 3), ("thorough", 5)):
+        root = case_copy(tmp_path / depth, "open")
+        set_depth(root, depth)
+        assert analyse_at(root)["budget"] == cap, depth
+
+
+def test_light_adds_assumption_audit_when_statements_changed(tmp_path):
+    root = case_copy(tmp_path, "open")
+    work = root / ".work"
+    g = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "init", "-q", str(work)], check=True)
+    subprocess.run(g + ["add", "-A"], check=True)
+    subprocess.run(g + ["commit", "-qm", "base"], check=True)
+    base = "none+" + subprocess.run(["git", "-C", str(work), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    set_depth(root, "light", gates="G1, G4", base=base)
+    assert "G2" not in analyse_at(root)["gates"]
+    set_claim(root, "C2", statement="Chain growth, a new statement.")
+    res = analyse_at(root)
+    assert "G2" in res["gates"] and any("assumption audit added" in w for w in res["warnings"])
+
+
+def test_depth_from_round_offsets_the_limit(tmp_path):
+    root = case_copy(tmp_path, "open")
+    set_depth(root, "light")
+    b = root / ".work/briefs/S1-lemma.md"
+    b.write_text(b.read_text().replace("- depth: light\n", "- depth: light\n- depth from round: 4\n"))
+    assert analyse_at(root)["budget"] == 5

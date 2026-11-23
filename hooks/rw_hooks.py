@@ -552,6 +552,10 @@ def is_orch_turn(inp):
 
 
 def stop(inp, proj):
+    try:
+        log_notified_usage(inp, proj)
+    except Exception:
+        pass
     if inp.get("stop_hook_active"):
         return
     if load_baseline(inp) is None:
@@ -697,11 +701,8 @@ def find_key(obj, key):
     return None
 
 
-def post_agent(inp, proj):
-    ti = inp.get("tool_input") or {}
-    tokens = find_key(inp.get("tool_response"), "totalTokens")
-    role = str(ti.get("subagent_type") or "general-purpose")
-    m = re.search(r"\.work/briefs/([\w.-]+)\.md", str(ti.get("prompt") or ""))
+def record_dispatch(proj, prompt, role, tokens, session):
+    m = re.search(r"\.work/briefs/([\w.-]+)\.md", str(prompt or ""))
     brief = m.group(1) if m else "none"
     stage_type = "other"
     if m:
@@ -710,9 +711,74 @@ def post_agent(inp, proj):
             stage_type = sm.group(1) if sm else "other"
         except OSError:
             pass
-    if isinstance(tokens, (int, float)) and tokens > 0:
-        import budgets
-        budgets.log(proj, stage_type, brief, role, int(tokens), inp.get("session_id", "-"))
+    import budgets
+    budgets.log(proj, stage_type, brief, str(role or "general-purpose"), int(tokens), session or "-")
+
+
+NOTE_RX = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
+
+
+def log_notified_usage(inp, proj):
+    """Agent dispatches run in the background, so their tokens arrive later, in task notifications in the transcript
+    (<tool-use-id>, <subagent_tokens>). Log each dispatch once; a resumed agent's later notification logs the increase."""
+    try:
+        lines = Path(inp.get("transcript_path")).read_text().splitlines()
+    except (OSError, TypeError):
+        return
+    calls, seen_tokens = {}, {}
+    for line in lines:
+        if '"Agent"' in line and "tool_use" in line:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            for c in ((e.get("message") or {}).get("content") or []) if isinstance((e.get("message") or {}).get("content"), list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Agent":
+                    calls[c.get("id")] = c.get("input") or {}
+        if "subagent_tokens" in line:
+            text = line.replace("\\n", "\n")
+            for block in NOTE_RX.findall(text):
+                tid = re.search(r"<tool-use-id>([\w-]+)</tool-use-id>", block)
+                tok = re.search(r"<subagent_tokens>(\d+)</subagent_tokens>", block)
+                if tid and tok:
+                    seen_tokens[tid.group(1)] = max(seen_tokens.get(tid.group(1), 0), int(tok.group(1)))
+    if not seen_tokens:
+        return
+    store = proj / ".work" / ".rw" / "usage-seen.json"
+    try:
+        logged = json.loads(store.read_text())
+    except (OSError, ValueError):
+        logged = {}
+    changed = False
+    for tid, tok in seen_tokens.items():
+        delta = tok - int(logged.get(tid, 0))
+        if delta <= 0:
+            continue
+        ti = calls.get(tid, {})
+        record_dispatch(proj, ti.get("prompt"), ti.get("subagent_type"), delta, inp.get("session_id"))
+        logged[tid] = tok
+        changed = True
+    if changed:
+        store.parent.mkdir(parents=True, exist_ok=True)
+        store.write_text(json.dumps(logged))
+
+
+def post_agent(inp, proj):
+    ti = inp.get("tool_input") or {}
+    tokens = find_key(inp.get("tool_response"), "totalTokens")
+    if isinstance(tokens, (int, float)) and tokens > 0:  # a synchronous dispatch reports its tokens at once
+        record_dispatch(proj, ti.get("prompt"), ti.get("subagent_type"), tokens, inp.get("session_id"))
+        tid = inp.get("tool_use_id")
+        if tid:
+            store = proj / ".work" / ".rw" / "usage-seen.json"
+            try:
+                logged = json.loads(store.read_text())
+            except (OSError, ValueError):
+                logged = {}
+            logged[tid] = int(tokens)
+            store.parent.mkdir(parents=True, exist_ok=True)
+            store.write_text(json.dumps(logged))
+    log_notified_usage(inp, proj)
     req = rwctl.stop_request(proj) if (rwctl and os.environ.get("RW_LOOP")) else None
     if req and req.get("when") == "round":
         emit({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
@@ -776,6 +842,10 @@ def statusline(inp):
 
 def session_end(inp, proj):
     """Conversation sessions that ended without a capture leave a stub; the next session offers the capture dialog."""
+    try:
+        log_notified_usage(inp, proj)
+    except Exception:
+        pass
     if os.environ.get("RW_LOOP"):
         return
     if not request.saved_prompt_path(request.session_key(inp.get("session_id"))).is_file():

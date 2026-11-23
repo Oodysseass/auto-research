@@ -42,6 +42,13 @@ Usage (run from the project root, or pass --root):
   repos.py diff <base> [--name-only | --stat]
                                      changes since a combined base, in both repos, as project-relative paths.
   repos.py log <base>                commits since a combined base, in both repos, one line each, prefixed `project` or `work`.
+  repos.py squash --since <base> -m M  replace the workflow commits since <base> (recorded by `commit` in
+                                     .work/.rw/thread-commits) by one commit with message M, after the human approved the
+                                     thread's changes. Refuses (exit 3, nothing changed) if a commit in between is not a
+                                     workflow commit, or if any is already on a remote branch. Index and working tree untouched.
+  repos.py set-aside --since <base> --branch B
+                                     move those commits to local branch B and return the current branch to <base>.
+  repos.py pending                   how many workflow commits wait for approval.
 
 Exit 0 on success, 1 on a failed check, 2 on usage errors or a dirty tree at guard-begin, 3 on a write-guard violation.
 """
@@ -51,6 +58,7 @@ import sys
 from pathlib import Path
 # Excluded from the project repo through .git/info/exclude. Paths relative to the project root.
 EXCLUDES = ["/.work/", "/CLAUDE.md", "/.claude/", "/resources/", "output/"]
+THREAD_COMMITS = Path(".work") / ".rw" / "thread-commits"  # every workflow commit in the project repo, until combined
 EXCLUDE_HEADER = "# research workflow (local only)"
 # Paths that are workflow files: the project repo must never track them.
 WORKFLOW_PATHS = (".work/", "CLAUDE.md", ".claude/", "resources/BRIEF.md")
@@ -345,7 +353,98 @@ def do_commit(root, message, paths):
         print("nothing to commit")
         return 0
     git(root, "commit", "-q", "-m", message, *pathspec, check=True)  # only these paths, not the rest of the index
-    print(f"committed {(out(root, 'rev-parse', '--short=7', 'HEAD') or '').strip()}: {message.splitlines()[0]}")
+    full = (out(root, "rev-parse", "HEAD") or "").strip()
+    rec = root / THREAD_COMMITS
+    rec.parent.mkdir(parents=True, exist_ok=True)
+    with rec.open("a") as f:
+        f.write(full + "\n")
+    print(f"committed {full[:7]}: {message.splitlines()[0]}")
+    return 0
+
+
+def thread_commits(root):
+    p = Path(root) / THREAD_COMMITS
+    return [x.strip() for x in p.read_text().splitlines() if x.strip()] if p.is_file() else []
+
+
+def pending_commits(root, since):
+    """(branch, base, [commits in base..HEAD, oldest first], [not recorded as workflow commits], [on a remote])."""
+    top, _ = layout(root)
+    pb = split_base(since)[0]
+    base = (out(top, "rev-parse", "--verify", "-q", f"{pb}^{{commit}}") or "").strip() if pb else ""
+    if not base:
+        raise UsageError(f"unknown project revision in {since!r}")
+    branch = (out(top, "symbolic-ref", "-q", "--short", "HEAD") or "").strip()
+    commits = (out(top, "rev-list", "--reverse", f"{base}..HEAD") or "").split()
+    mine = set(thread_commits(root))
+    foreign = [c for c in commits if c not in mine]
+    remote = [c for c in commits if (out(top, "branch", "-r", "--contains", c) or "").strip()]
+    return branch, base, commits, foreign, remote
+
+
+def refusal(foreign, remote, top):
+    why = []
+    if foreign:
+        why.append("commits not made by the workflow in between: " +
+                   ", ".join((out(top, "log", "-1", "--format=%h %s", c) or c).strip() for c in foreign[:5]))
+    if remote:
+        why.append("already on a remote branch: " + ", ".join(c[:7] for c in remote[:5]))
+    return "; ".join(why)
+
+
+def forget(root, commits):
+    p = Path(root) / THREAD_COMMITS
+    keep = [c for c in thread_commits(root) if c not in set(commits)]
+    p.write_text("".join(c + "\n" for c in keep)) if p.is_file() else None
+
+
+def do_squash(root, since, message):
+    """Replace the workflow commits since `since` by one commit with `message`. Index and working tree untouched."""
+    require(root)
+    top, _ = layout(root)
+    branch, base, commits, foreign, remote = pending_commits(root, since)
+    if not commits:
+        print("nothing to combine")
+        return 0
+    if not branch:
+        raise UsageError("HEAD is detached; combine on a branch")
+    if foreign or remote:
+        print(f"not combined, the {len(commits)} commits stay as they are: {refusal(foreign, remote, top)}")
+        return 3
+    old = (out(top, "rev-parse", "HEAD") or "").strip()
+    tree = (out(top, "rev-parse", "HEAD^{tree}") or "").strip()
+    r = subprocess.run(["git", "-C", str(top), "commit-tree", tree, "-p", base, "-m", message],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise UsageError(f"commit-tree failed: {r.stderr.strip()}")
+    new = r.stdout.strip()
+    git(top, "update-ref", f"refs/heads/{branch}", new, old, check=True)
+    forget(root, commits)
+    import decisions
+    decisions.log_entry(root, f"paper changes combined into one commit {new[:7]}", "orchestrator", "logged", "none",
+                        f"{len(commits)} workflow commits on {branch} ({', '.join(c[:7] for c in commits)}) after approval")
+    print(f"combined {len(commits)} commit(s) on {branch} into {new[:7]}: {message.splitlines()[0]}")
+    return 0
+
+
+def do_set_aside(root, since, name):
+    """Move the workflow commits since `since` to a local branch `name`; the current branch returns to `since`."""
+    require(root)
+    top, _ = layout(root)
+    branch, base, commits, foreign, remote = pending_commits(root, since)
+    if not commits:
+        print("nothing to set aside")
+        return 0
+    if foreign or remote:
+        print(f"not set aside: {refusal(foreign, remote, top)}")
+        return 3
+    git(top, "branch", name, "HEAD", check=True)
+    r = git(top, "reset", "-q", "--keep", base)
+    if r.returncode != 0:
+        git(top, "branch", "-D", name)
+        raise UsageError(f"could not return {branch} to {base[:7]}: {(r.stderr or '').strip()}")
+    forget(root, commits)
+    print(f"set aside {len(commits)} commit(s) on local branch {name}; {branch} is back at {base[:7]}")
     return 0
 
 
@@ -498,6 +597,9 @@ def main(argv=None):
     p = sub.add_parser("diff"); p.add_argument("base")
     g = p.add_mutually_exclusive_group(); g.add_argument("--name-only", action="store_true"); g.add_argument("--stat", action="store_true")
     p = sub.add_parser("log"); p.add_argument("base")
+    p = sub.add_parser("squash"); p.add_argument("--since", required=True); p.add_argument("-m", "--message", required=True)
+    p = sub.add_parser("set-aside"); p.add_argument("--since", required=True); p.add_argument("--branch", required=True)
+    p = sub.add_parser("pending"); p.add_argument("--since")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
     try:
@@ -526,6 +628,14 @@ def main(argv=None):
             return do_diff(root, a.base, "--name-only" if a.name_only else "--stat" if a.stat else None)
         if a.cmd == "log":
             return do_log(root, a.base)
+        if a.cmd == "squash":
+            return do_squash(root, a.since, a.message)
+        if a.cmd == "set-aside":
+            return do_set_aside(root, a.since, a.branch)
+        if a.cmd == "pending":
+            n = len(thread_commits(root))
+            print(f"{n} workflow commit(s) in the project repo waiting for approval" if n else "no workflow commits waiting")
+            return 0
     except UsageError as e:
         print(f"repos: {e}", file=sys.stderr)
         return 2

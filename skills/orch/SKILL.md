@@ -139,6 +139,12 @@ context; every turn re-reads the whole context, so cost per turn grows with it; 
    `python3 ~/dotclaude/scripts/review_status.py .work/issues <slug>` and keep every artifact whose status is not `converged`.
 6. Pick the thread: `python3 ~/dotclaude/scripts/agenda.py next`. `none`: run `/handoff project-done`.
    Set `state.md` `- stage:` to `<T-ID> (<stage ID> <title>)`, or `<T-ID> (<title>)` for a thread without a stage.
+   Thread start: note the base revision (`repos.py rev`) and `python3 ~/dotclaude/scripts/budgets.py mark --thread T<n> start`.
+   Resolve the thread's `depth` if it is `auto` (rewrite, prose, restructuring with no statement change: light; new
+   definitions, statements, proofs, designs: standard; main theorem or final deliverable: thorough) and record it with
+   `agenda.py --by orchestrator set T<n> depth=<depth>`. Every brief of the thread gets `- depth:` and `- base:`.
+   A brief that already has review rounds and changes depth also gets `- depth from round: <next round>`, so its round
+   limit counts from there.
    - Its `next` starts with `decide first:`: write that question as a blocking card in plain words (options with
      consequences, e.g. change the contract, do it within the contract, park the thread) and ask it before planning.
      Apply the answer (contract change through a dated brief addendum and an approvals Log line; or a narrower goal;
@@ -158,8 +164,10 @@ context; every turn re-reads the whole context, so cost per turn grows with it; 
       The PostToolUse hook logs usage to `.work/usage.tsv`; never write that file yourself.
       Commit its output: paper and code in the project repo, `.work/` files in the `.work` repo.
    3. Register proposed claims in `claims.md` as `draft`. A claim that depends on a provisional card is set by `decisions.py`, not by hand. Commit.
-   4. Run the gates in order, per the review-gates skill, with the write guard around every reviewer dispatch.
-      Add a Review log row after every round, with `review_status.py .work/issues <slug> --hashes`.
+   4. Run the checks per the review-gates skill and the brief's depth, with the write guard around every reviewer
+      dispatch: in light and standard, dispatch every check `review_status.py` lists in one message (they run in
+      parallel), then one producer revision for all their findings. Record each report with `review_round.py` (one
+      call: validation, Review log row, one commit, verdict).
    5. After every round, act on the last line of `review_status.py .work/issues <slug>`,
       `overall: <status> -> <action> [gate reviewer issue]`, and nothing else:
       - `none` (`converged`): close the brief. `none` (`converged-provisional`): close it, claims `provisional` (step 6).
@@ -171,8 +179,18 @@ context; every turn re-reads the whole context, so cost per turn grows with it; 
       set `base_status` to what the gates earned), set the brief to `done`. Commit.
 8. Deferred requests (`python3 ~/dotclaude/scripts/request.py list --status deferred`): run each through the request skill,
    steps 2 to 4 (no record, no wait), before the stage-end steps below. Briefs written for a request carry `- request: RQ<n>`.
-9. Thread end, in this order: if the stage has an approval (G5), the summarizer packet, shown in chat; then the checkpoint
-   (above), which includes a checkpoint-class approval card; then a blocking approval card, if any. Then update the agenda:
+9. Thread end, in this order: `lint_tex.py --build` once on the changed files (a failed build or a new, unaccepted finding
+   goes back to the producer). If the stage has an approval (G5), the summarizer packet, shown in chat; then the checkpoint
+   (above), which includes a checkpoint-class approval card; then a blocking approval card, if any.
+   Paper changes: if the thread committed in the project repo (`repos.py pending`), show `repos.py diff <base> --stat` and,
+   in plain words, what changed in each section; then a blocking card "Approve this thread's changes to the paper?"
+   (approve: they become one commit; keep working: your notes become the thread's next step; set aside: they move to a
+   local branch and the paper returns to the thread start). Approve: `repos.py squash --since <base> -m "<message in the
+   human's style>"`. Keep working: `agenda.py set T<n> next="<the notes>"`, the thread stays first. Set aside:
+   `repos.py set-aside --since <base> --branch work/T<n>-set-aside`. If `squash` refuses (a commit not made by the
+   workflow in between, or one already pushed), say why in one line and leave the commits as they are.
+   Usage: `budgets.py mark --thread T<n> end`, then show `budgets.py usage --thread T<n>` as the last line of the thread
+   summary (information only; never in a card). Then update the agenda:
    `agenda.py --by orchestrator set T<n> status=done` when its goal is met, or `next="<what remains>"` when more sessions are
    needed (it stays first). Commit. Then `/handoff stage-done`. Before any handoff, update `state.md`.
 

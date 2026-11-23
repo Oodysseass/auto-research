@@ -73,7 +73,7 @@ def test_loops_until_project_done(setup):
     assert r.returncode == 0, r.stdout + r.stderr
     c = calls(tmp)
     assert len(c) == 3 and took < 25  # every session was ended by rw, not by the 30 s sleep
-    assert c[0]["argv"] == ["--model", "claude-opus-5-5", "--effort", "high", "--permission-mode", "plan", "/orch"]
+    assert c[0]["argv"] == ["--model", "claude-opus-5-5", "--effort", "medium", "--permission-mode", "plan", "/orch"]
     assert all(x["loop"] == "1" for x in c) and len({x["run"] for x in c}) == 3
     assert "done" in (tmp / "notes.txt").read_text()
 
@@ -173,3 +173,20 @@ def test_stop_request_ends_loop_before_next_session(setup):
     assert "stopped cleanly" in out
     assert len(calls(tmp)) <= 2  # the session running when the stop was asked, at most
     assert not (proj / ".work/.rw/running.json").exists()
+
+
+def test_sigterm_is_a_graceful_stop(setup):
+    proj, env, tmp = setup
+    import signal as sg
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import rwctl
+    p = subprocess.Popen([sys.executable, str(RW)], cwd=proj, env=dict(env, FAKE_PLAN="context,context,context"),
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for _ in range(100):
+        if rwctl.running(proj):
+            break
+        time.sleep(0.1)
+    p.send_signal(sg.SIGTERM)
+    out, _ = p.communicate(timeout=60)
+    assert p.returncode == 0 and "stopped cleanly" in out
+    assert len(calls(tmp)) <= 2

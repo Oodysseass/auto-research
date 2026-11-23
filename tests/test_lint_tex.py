@@ -161,3 +161,20 @@ def test_build_finds_main_in_subfolder_and_skips_without_one(tmp_path):
     code, rep = run(other, "--build")
     b = by_rule(rep, "build")
     assert len(b) == 1 and b[0]["severity"] == "minor" and "skipped" in b[0]["evidence"]
+
+
+def test_tab_prefix_and_accepted_findings(tmp_path):
+    (tmp_path / ".work").mkdir()
+    (tmp_path / "main.tex").write_text("\\begin{table}\\label{tab.costs}\\end{table}\nIt is clearly fine.\n")
+    code, rep = run(tmp_path)
+    assert not by_rule(rep, "label-prefix")
+    bw = by_rule(rep, "banned-word")
+    assert len(bw) == 1
+    out = tmp_path / "r1.json"
+    out.write_text(json.dumps(rep))
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "lint_tex.py"), "--root", str(tmp_path), "--accept", bw[0]["id"], "--from", str(out),
+                        "--reason", "quoted from the client's text"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "quoted from the client" in (tmp_path / ".work" / "lint-accepted.md").read_text()
+    code, rep = run(tmp_path)
+    assert not by_rule(rep, "banned-word") and code == 0

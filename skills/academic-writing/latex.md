@@ -101,6 +101,7 @@ rem.: remarks
 alg.: algorithms
 sec.: sections
 fig.: figures
+tab.: tables
 line.: algorithm lines
 ```
 

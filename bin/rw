@@ -13,6 +13,8 @@ Usage: rw [--one] [--stop-before <thread or stage>] [extra claude arguments, e.g
 While the loop runs, .work/.rw/running.json marks it (scripts/rwctl.py); a plain claude session started in the project
 then is a side session: discussion and probes are free, anything kept goes to the inbox, applied by the next session.
 Notifications: each finished thread, every stop, the usage limit, errors.
+A kill (SIGTERM) or a closed terminal window's hang-up (SIGHUP) of the rw process counts as `rw stop`: the current session
+finishes its thread and no new one starts. Never kill -9: that takes the running session down with it.
 
 Each session runs `claude --model RW_MODEL --effort RW_EFFORT ... /orch`. The orchestrator asks the human inside the
 session (AskUserQuestion; a hook sends a notification). The session ends only through /handoff, which writes
@@ -42,7 +44,7 @@ from datetime import datetime
 from pathlib import Path
 
 # The orchestrator tier is set on the next line only (see skills/model-routing/routing.md).
-RW_MODEL, RW_EFFORT = "claude-opus-5-5", "high"
+RW_MODEL, RW_EFFORT = "claude-opus-5-5", "medium"
 
 DOTCLAUDE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(DOTCLAUDE / "scripts"))
@@ -127,6 +129,8 @@ def wait_for_reset(resets_at):
         if r:
             sys.stdin.readline()
             return
+        if rwctl.stop_request("."):
+            return
         if target is None and now + 6 * 3600 < time.time():
             return
 
@@ -194,6 +198,12 @@ def main(argv):
         return 2
     rwctl.clear_stop(".")  # a request left by an earlier run never stops this one
     pid = os.getpid()
+
+    def graceful(signum, _frame):
+        rwctl.request_stop(".", "thread")
+        say("stop requested by a signal: the current session finishes its thread, then rw stops")
+    signal.signal(signal.SIGTERM, graceful)
+    signal.signal(signal.SIGHUP, graceful)
     n = 0
     try:
         while True:

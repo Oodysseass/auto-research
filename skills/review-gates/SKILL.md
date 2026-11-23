@@ -8,9 +8,27 @@ description: Review gates G0 to G5 for the research workflow. Gate order, which 
 The orchestrator runs every gate. Verifiers are blind (see the agent-protocol skill). Tiers per [model-routing](../model-routing/routing.md).
 Around every reviewer or arbiter dispatch, at every gate and tier, follow [write-guard.md](write-guard.md).
 
+## Review depth
+
+Every brief has `- depth:` (the thread's depth from the agenda; `auto` is resolved at thread start) and `- base:` (the
+`<project>+<.work>` revision at the thread start, `repos.py rev`).
+
+| Depth | For | How the checks run | Round limit |
+|---|---|---|---|
+| light | rewrites, prose, restructuring; no statement changes | conformance (with the meaning-preserved check against `- base:`) and style, together on the same draft; the assumption audit is added by `review_status.py` only if a statement, the model or the glossary changed since the base | 2 |
+| standard | new definitions, statements, proofs, designs, findings | every gate of the brief at once on the same draft; inside G2 the order assumption audit, proof check, counterexample search stays | 3 |
+| thorough | main theorems, final deliverables, `full:` | the gates below, in order, each after the previous converged | 5 |
+
+Light and standard: one revision answers all findings of a round, then only the checks with findings run again
+(`review_status.py` lists them: `overall: open -> run G1 <rv>, G4 <rv>`; dispatch them in parallel). A clean round stays
+clean after later edits unless a statement, the model or the glossary changed: prose fixes never restart other checks.
+G0 is not a gate there: the producer runs lint and build before handing over (agent-protocol), and the orchestrator runs
+`lint_tex.py --build` once at the thread end. Lint findings never go to the arbiter: the producer fixes them or records
+them with `lint_tex.py --accept`.
+
 ## Gates
 
-Gates run in this order. A gate runs only after the previous gate has converged.
+Thorough depth: gates run in this order. A gate runs only after the previous gate has converged.
 
 | Gate | Reviewer | Runs on |
 |---|---|---|
@@ -49,8 +67,10 @@ A clean round is a round with zero blocking and zero major issues (minor issues 
 - Rebuttals: the producer may answer an issue with `rejected` and an argument. The rebuttal goes to the next round's reviewer,
   who keeps the issue (same ID) or drops it. The orchestrator never resolves a rebuttal itself.
 - `needs_human`: the producer could not settle the issue from the files. Escalate it as a decision card (below). The other issues go on.
-- Record each round in the brief's `## Review log` table (columns fixed by the brief template): round, gate, reviewer, model,
-  commit, verdict, counts by severity, and the content hashes from `review_status.py .work/issues <slug> --hashes`.
+- Record each round with one call: `python3 ~/dotclaude/scripts/review_round.py <slug> --gate G --reviewer R --round N
+  --model M --report <file> [--name "<artifact in plain words>"]`. It validates the report, appends the brief's
+  `## Review log` row (round, gate, reviewer, model, commit, verdict, counts by severity, content hashes), commits the
+  `.work` repo once with the report and the producer responses, and prints the `review_status.py` verdict.
   Content is the artifact files plus their review context: `model.md`, `glossary.md`, and the `claims.md` entries of the
   artifact's claims and their transitive dependencies (statement keys only; status and `verified_by` changes are not edits).
   The rules below compare content by these hashes, not by commit: commits move with every report commit.

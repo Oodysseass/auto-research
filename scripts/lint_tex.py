@@ -4,6 +4,10 @@
 Usage:
   lint_tex.py [FILE_OR_DIR ...] [--root DIR] [--glossary FILE] [--artifact STR]
               [--previous REPORT.json] [--out REPORT.json] [--build]
+  lint_tex.py --accept ISSUE-ID --from REPORT.json --reason R [--root DIR]
+              record a finding as accepted in .work/lint-accepted.md (file, rule, text, reason); lint never reports a
+              finding with the same file, rule and text again. Lint findings are the producer's own check: never
+              arbitrated, never review rounds.
 
 With no paths, lints every .tex file under --root (default: current directory),
 skipping output/ and hidden directories. Labels are collected from every .tex file
@@ -24,7 +28,42 @@ import sys
 from pathlib import Path
 
 GATE, REVIEWER = "G0", "lint-tex"
-LABEL_PREFIXES = ("def", "lem", "cor", "thm", "asm", "rem", "alg", "sec", "fig", "line")
+LABEL_PREFIXES = ("def", "lem", "cor", "thm", "asm", "rem", "alg", "sec", "fig", "tab", "line")
+ACCEPTED = Path(".work") / "lint-accepted.md"
+ACCEPTED_HEAD = ("# Accepted lint findings\n\nFindings the producer rejected with a reason. `lint_tex.py` never reports a finding with\n"
+                 "the same file, rule and text again. One line each: file | rule | text | reason.\n\n")
+
+
+def bar(s):
+    return " ".join(str(s).split()).replace("|", "/")
+
+
+def accepted(root):
+    """{(file, rule, text)} from .work/lint-accepted.md."""
+    p = Path(root) / ACCEPTED
+    out = set()
+    for line in p.read_text().splitlines() if p.is_file() else []:
+        parts = [x.strip() for x in line[2:].split(" | ")] if line.startswith("- ") else []
+        if len(parts) >= 3:
+            out.add(tuple(parts[:3]))
+    return out
+
+
+def accept(root, issue_id, report_path, reason):
+    rep = json.loads(Path(report_path).read_text())
+    issue = next((i for i in rep.get("issues", []) if i["id"] == issue_id), None)
+    if issue is None:
+        print(f"lint_tex: {issue_id} is not in {report_path}", file=sys.stderr)
+        return 2
+    m = re.match(r"\[([\w-]+)\] (.*)", issue["evidence"], re.S)
+    rule, text = (m.group(1), m.group(2)) if m else ("?", issue["evidence"])
+    path = issue["location"].rsplit(":", 1)[0]
+    p = Path(root) / ACCEPTED
+    p.parent.mkdir(parents=True, exist_ok=True)
+    body = p.read_text() if p.is_file() else ACCEPTED_HEAD
+    p.write_text(body.rstrip("\n") + f"\n- {bar(path)} | {bar(rule)} | {bar(text)} | {bar(reason)}\n")
+    print(f"accepted {issue_id}: {rule} in {path}")
+    return 0
 BANNED = ["clearly", "obviously", "it is easy to see", "straightforward", "straightforwardly",
           "trivially", "intuitively", "the key insight"]
 DEFAULT_NOTES = ["todo", "odysseas"]
@@ -297,8 +336,16 @@ def main(argv=None):
     ap.add_argument("--previous")
     ap.add_argument("--out")
     ap.add_argument("--build", action="store_true")
+    ap.add_argument("--accept", metavar="ISSUE-ID")
+    ap.add_argument("--from", dest="from_report")
+    ap.add_argument("--reason")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
+    if a.accept:
+        if not (a.from_report and a.reason):
+            print("lint_tex: --accept needs --from REPORT.json and --reason", file=sys.stderr)
+            return 2
+        return accept(root, a.accept, a.from_report, a.reason)
     glossary = a.glossary or (root / ".work" / "glossary.md")
     raw_forms, notes = read_glossary(glossary)
     labels = collect_labels(root)
@@ -311,6 +358,8 @@ def main(argv=None):
         p = p.resolve()
         rel = str(p.relative_to(root)) if p.is_relative_to(root) else str(p)
         findings += check_file(p, rel, labels, raw_forms, notes)
+    ok = accepted(root)
+    findings = [f for f in findings if (bar(f.path), bar(f.rule), bar(f.evidence)) not in ok]
     if a.build:
         b = build(root)
         if b:

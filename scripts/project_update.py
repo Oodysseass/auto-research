@@ -13,7 +13,8 @@ Conversation mode and the agenda:
 - .work/ideas.md and .work/sessions/README.md are created from the templates; .work/.gitignore gets `issues/probes/`.
 - capture stubs left untracked in .work/sessions/ move to .work/.rw/stubs/ (ignored), so they never make the repo dirty.
 - .work/requests.md is created from the template.
-- .work/approvals.md gets the request rows of the template's Class table that it lacks.
+- .work/approvals.md gets the request rows and the per-thread paper approval row of the template's Class table that
+  it lacks; an older "A commit in the project repo" row becomes the per-thread row.
 - .work/briefs/_template.md gets the `- request:` field.
 - .work/resources.manifest is created (resources.py init) if the project has none.
 - .work/contract.md: deliverable IDs D<n> become DL<n> (the Deliverables table's ID column and the Requirements
@@ -84,10 +85,16 @@ def update_approvals(root):
     if not p.is_file():
         return None
     text = p.read_text()
+    old_commit_row = re.search(r"(?m)^\| A commit in the project repo.*\|\s*blocking\s*\|\s*$", text)
+    thread_row = "| A thread's changes to the paper, before they become one commit | blocking |"
+    replaced = bool(old_commit_row and thread_row not in text)
+    if replaced:
+        text = text[:old_commit_row.start()] + thread_row + text[old_commit_row.end():]
+        p.write_text(text)
     rows = [r for r in (TEMPLATE / ".work" / "approvals.md").read_text().splitlines()
-            if r.startswith("| A request ") and r not in text]
+            if (r.startswith("| A request ") or r.startswith("| A thread's changes")) and r not in text]
     if not rows:
-        return None
+        return p if replaced else None
     lines = text.splitlines()
     idx = max((i for i, l in enumerate(lines) if re.match(r"^\|.*\|\s*(blocking|checkpoint|logged)\s*\|\s*$", l)),
               default=None)

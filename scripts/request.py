@@ -15,9 +15,11 @@ Usage (run from the project root, or pass --root):
         absolute path go to resources/<date>-<slug>/ too. Prints JSON: id, mode, dir, files, warnings.
         --scope: the scope agreed in the discussion before the commitment; appended to the recorded text under
         "Agreed in discussion:". --follow-up: the prompt continues request RQ<n>; it is appended to it, no new ID.
-  request.py gates --kind prose|technical [--tex] [--critical] [--mode default|quick|full]
+  request.py gates --kind prose|technical [--tex] [--critical] [--mode default|quick|full] [--depth D]
         the brief's `- gates:` and `- critical:` values for a request. prose: G0, G1, G4. technical: G0 to G2 and G4,
         G3 if critical. quick: G0, G1. full: G0 to G4, critical. G0 only with --tex (a .tex file changes).
+        Also prints `- depth:` (light for prose, standard for technical, thorough when critical or full, unless --depth):
+        light: G1, G4; standard: G1, G2, G4 (G3 if critical); thorough: as above. Lint is the producer's pre-check.
   request.py context
         the playbook stage in progress (active brief, briefs not done, their artifact files and claims) and open or
         deferred requests. The request skill checks a request against it for conflicts.
@@ -373,18 +375,35 @@ def rev_or_none(root):
 
 # ---------- gates ----------
 
-def gates(kind, tex, critical, mode):
+def depth_of(kind, critical, mode, depth=None):
+    """Review depth: given, else full -> thorough, critical -> thorough, prose (rewrites) -> light, else standard."""
+    if depth and depth != "auto":
+        return depth
+    if mode == "full" or critical:
+        return "thorough"
+    return "light" if kind == "prose" else "standard"
+
+
+def gates(kind, tex, critical, mode, depth=None):
+    """(gates, critical, depth). Light and standard leave out G0: lint and build are the producer's own pre-check.
+    Light: conformance (with the meaning-preserved check) and style; review_status adds the assumption audit if a
+    statement, the model or the glossary changes. Standard: conformance, the technical checks, style, in parallel."""
+    d = depth_of(kind, critical, mode, depth)
     if mode == "quick":
-        g, critical = ["G0", "G1"], False
+        g, critical, d = ["G0", "G1"], False, "thorough"
     elif mode == "full":
         g, critical = ["G0", "G1", "G2", "G3", "G4"], True
+    elif d == "light":
+        g = ["G1", "G4"]
+    elif d == "standard":
+        g = ["G1", "G2"] + (["G3"] if critical else []) + ["G4"]
     elif kind == "prose":
         g, critical = ["G0", "G1", "G4"], False
     else:
         g = ["G0", "G1", "G2"] + (["G3"] if critical else []) + ["G4"]
     if not tex:
         g = [x for x in g if x != "G0"]
-    return g, critical
+    return g, critical, d
 
 
 # ---------- context ----------
@@ -550,6 +569,7 @@ def main(argv=None):
     p = sub.add_parser("gates"); p.add_argument("--kind", choices=("prose", "technical"), required=True)
     p.add_argument("--tex", action="store_true"); p.add_argument("--critical", action="store_true")
     p.add_argument("--mode", choices=("default", "quick", "full"), default="default")
+    p.add_argument("--depth", choices=("light", "standard", "thorough", "auto"), default="auto")
     sub.add_parser("context")
     p = sub.add_parser("raise"); p.add_argument("rid"); p.add_argument("--affects", required=True)
     p.add_argument("--question", required=True); p.add_argument("--reason", required=True)
@@ -567,8 +587,8 @@ def main(argv=None):
         if a.cmd == "record":
             return do_record(root, a.slug, a.title, a.session, a.transcript, a.text_file, a.follow_up, a.scope)
         if a.cmd == "gates":
-            g, crit = gates(a.kind, a.tex, a.critical, a.mode)
-            print(f"- gates: {', '.join(g)}\n- critical: {'yes' if crit else 'no'}")
+            g, crit, d = gates(a.kind, a.tex, a.critical, a.mode, a.depth)
+            print(f"- gates: {', '.join(g)}\n- critical: {'yes' if crit else 'no'}\n- depth: {d}")
             return 0
         if a.cmd == "context":
             print(json.dumps(context(root), indent=2))

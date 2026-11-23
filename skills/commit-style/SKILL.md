@@ -46,6 +46,7 @@ A workflow project has two repos (`~/dotclaude/scripts/repos.py`). Each commit g
 |---|---|---|
 | producer output in the paper or code | project | `add proof of lemma 2`, `add model section` |
 | producer revision in the paper or code | project | `revise proof of lemma 2`, `fix off-by-1 in lemma 2` |
+| a thread's changes, combined after approval (`repos.py squash`) | project | `rewrite model and protocol sections`, `prove lemma 2` |
 | contract written | .work | `add contract and playbook` |
 | brief written | .work | `plan proof of lemma 2` |
 | producer output in `.work/` (model, glossary, notes) | .work | `add model`, `revise model assumptions` |

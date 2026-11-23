@@ -7,6 +7,16 @@ Usage:
 Gates and G2 reviewers come from the brief's `- gates:` field, e.g. `G0, G1, G2[assumption-auditor], G3`
 (default: G1, G2 with all three G2 reviewers, G3 if critical), plus any gate that has reports.
 
+Review depth, the brief's `- depth:` field (missing or `auto`: thorough):
+  thorough  gates in order, each after the previous converged; any edit voids a clean round; round limit 5.
+  standard  all gates of the brief run in parallel on the same draft; a clean round is voided only when a statement,
+            the model or the glossary changed (the `claims`, model.md and glossary.md hashes), never by a prose edit;
+            round limit 3. G0 is the producer's own pre-check, not a review gate.
+  light     as standard, round limit 2; if the brief has `- base: <project>+<.work>` (the revision at thread start) and
+            a statement, the model or the glossary changed since then, the assumption audit is added to the gates.
+  For standard and light the last line lists every check to run now: `overall: open -> run G1 <rv>, G4 <rv>`.
+  `- depth from round: N` (set when a running brief changes depth): the round limit counts from round N.
+
   review_status.py <issues-dir> --all [--json]
       Open issues of the whole directory: one line per artifact slug (counts as in the per-artifact report), one line
       per legacy file (`legacy*.json`, e.g. legacy-open.json from a migration), and a total `open issues:` line.
@@ -51,6 +61,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -61,6 +72,8 @@ DEFAULT_REVIEWERS = {
     "G3": ["codex"], "G4": ["style-reviewer"], "G5": [],
 }
 MAX_ROUNDS = 5
+DEPTH_ROUNDS = {"light": 2, "standard": 3, "thorough": MAX_ROUNDS}
+STATEMENT_KEYS = (".work/model.md", ".work/glossary.md", "claims")
 BAD = ("blocking", "major")
 SEVERITIES = ("blocking", "major", "minor")
 REPORT_NAME = re.compile(r"^(.+)\.(G[0-5])\.([a-z0-9-]+)\.r(\d+)\.json$")
@@ -151,10 +164,12 @@ CLAIM_CONTENT_KEYS = ("label", "type", "statement", "assumptions", "depends_on")
 
 def parse_claims(path):
     """claims.md -> {C-ID: {key: value}}."""
+    return parse_claims_text(Path(path).read_text()) if Path(path).is_file() else {}
+
+
+def parse_claims_text(text):
     claims, cur = {}, None
-    if not Path(path).is_file():
-        return claims
-    for line in Path(path).read_text().splitlines():
+    for line in text.splitlines():
         m = re.match(r"^## (C\d+)\s*$", line)
         if m:
             cur = claims.setdefault(m.group(1), {})
@@ -238,7 +253,8 @@ def same_content(h1, h2):
 # ---------- analysis ----------
 
 class Ctx:
-    def __init__(self, reports, responses, rulings, critical, main, budget, log, root, claim_ids=()):
+    def __init__(self, reports, responses, rulings, critical, main, budget, log, root, claim_ids=(), depth="thorough"):
+        self.depth = depth
         self.reports, self.responses, self.rulings = reports, responses, rulings
         self.critical, self.main, self.budget, self.root = critical, main, budget, root
         self.hashes = {}
@@ -293,6 +309,10 @@ class Ctx:
         (stream_status); here unknown hashes count as unedited only for the stall checks."""
         if h is None:
             return True
+        if self.depth in ("light", "standard"):  # prose edits never void a clean round; statement edits do
+            h = {f: v for f, v in h.items() if f in STATEMENT_KEYS}
+            if not h:
+                return True
         return same_content(h, {f: self.current.get(f, "missing") for f in h})
 
 
@@ -413,6 +433,35 @@ def gate_status(ctx, gate, named=None):
     return waiting or {"status": "converged", "action": "none", "reviewer": None, "reason": "; ".join(reasons) or "no reviewers"}
 
 
+def git_show(cwd, spec):
+    try:
+        r = subprocess.run(["git", "-C", str(cwd), "show", spec], capture_output=True, timeout=10)
+        return r.stdout if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def statements_changed(root, base, ids):
+    """True if a claim statement (with dependencies), model.md or glossary.md differs from the .work revision in `base`.
+    None if the base cannot be read."""
+    parts = str(base or "").split("+")
+    if len(parts) != 2 or parts[1] in ("", "none"):
+        return None
+    wrev, work = parts[1], Path(root) / ".work"
+    for name in ("model.md", "glossary.md"):
+        old = git_show(work, f"{wrev}:{name}")
+        p = work / name
+        if (old or b"") != (p.read_bytes() if p.is_file() else b""):
+            return True
+    old = git_show(work, f"{wrev}:claims.md")
+    if old is None:
+        return None
+    tmp = parse_claims_text(old.decode(errors="replace"))
+    now = parse_claims(work / "claims.md")
+    pick = lambda cl: {c: tuple(cl.get(c, {}).get(k, "") for k in CLAIM_CONTENT_KEYS) for c in claim_closure(cl, ids)}
+    return pick(tmp) != pick(now)
+
+
 def analyse(issues_dir, slug, brief=None):
     reports, responses, rulings = load_dir(issues_dir, slug)
     briefs = [Path(brief)] if brief else find_briefs(issues_dir, slug)
@@ -427,20 +476,41 @@ def analyse(issues_dir, slug, brief=None):
     yes = lambda k: fields.get(k, "no").lower().startswith("y")
     main = yes("main theorem")
     critical = yes("critical") or main
-    budget = min(MAX_ROUNDS, rounds) if rounds else MAX_ROUNDS
+    depth = fields.get("depth", "thorough").split()[0].lower() if fields.get("depth") else "thorough"
+    depth = depth if depth in DEPTH_ROUNDS else "thorough"
+    cap = DEPTH_ROUNDS[depth]
+    try:  # a brief whose depth changed mid-way counts its limit from the round where the new depth started
+        offset = max(int(fields.get("depth from round", "1")) - 1, 0)
+    except ValueError:
+        offset = 0
+    budget = (min(cap, rounds) if rounds else cap) + offset
     root = Path(issues_dir).resolve().parent.parent
-    ctx = Ctx(reports, responses, rulings, critical, main, budget, log, root, split_list(fields.get("claims")))
+    ids = split_list(fields.get("claims"))
+    ctx = Ctx(reports, responses, rulings, critical, main, budget, log, root, ids, depth)
     required = parse_gates(fields.get("gates"))
     if not required:
         required = {"G1": None, "G2": None, **({"G3": None} if critical else {})}
-    gates = [g for g in GATE_ORDER if g in required or any(k[0] == g for k in reports)]
+    parallel = depth in ("light", "standard")
+    if parallel:
+        required.pop("G0", None)  # lint and build are the producer's own pre-check
+        if depth == "light" and "G2" not in required and statements_changed(root, fields.get("base"), ids):
+            required["G2"] = ["assumption-auditor"]
+            warnings.append("a statement, the model or the glossary changed since the thread start: assumption audit added")
+    gates = [g for g in GATE_ORDER if g in required or (any(k[0] == g for k in reports) and not (parallel and g == "G0"))]
     per_gate = {g: gate_status(ctx, g, required.get(g)) for g in gates}
     overall = None
     for g in gates:
         s = per_gate[g]
-        if s["status"] != "converged" and s["action"] != "next-gate":
+        if s["status"] != "converged" and s["action"] not in ("next-gate",) + (("run",) if parallel else ()):
             overall = dict(s, gate=g)
             break
+    if overall is None and parallel:
+        run_now = [(g, per_gate[g].get("reviewer")) for g in gates
+                   if per_gate[g]["status"] != "converged" and per_gate[g]["action"] in ("run", "next-gate")]
+        if run_now:
+            g0 = run_now[0][0]
+            overall = dict(per_gate[g0], gate=g0, action="run", run_now=run_now,
+                           reason="run these checks now, in parallel, on the same content")
     if overall is None:
         waiting = [g for g in gates if per_gate[g]["status"] != "converged"]
         overall = dict(per_gate[waiting[0]], gate=waiting[0]) if waiting else \
@@ -459,7 +529,7 @@ def analyse(issues_dir, slug, brief=None):
             if cid not in seen:
                 seen.add(cid)
                 counts[i["severity"]] += 1
-    return {"artifact": slug, "briefs": [str(b) for b in briefs], "critical": critical, "main": main,
+    return {"artifact": slug, "briefs": [str(b) for b in briefs], "critical": critical, "main": main, "depth": depth,
             "budget": budget, "gates": per_gate, "open_issues": counts, "overall": overall, "provisional": provisional,
             "usage": token_usage(root, briefs), "token_budget": token_budget(fields),
             "warnings": warnings + ctx.warnings}
@@ -618,6 +688,8 @@ def main(argv=None):
         print(f"warning: {w}")
     o = res["overall"]
     tail = " ".join(x for x in (o.get("gate"), o.get("reviewer"), o.get("issue")) if x)
+    if o.get("run_now"):
+        tail = ", ".join(f"{g} {rv}" for g, rv in o["run_now"])
     print(f"overall: {o['status']} -> {o['action']}" + (f" {tail}" if tail else ""))
     return 0
 
