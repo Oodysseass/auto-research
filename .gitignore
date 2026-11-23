@@ -1,7 +1,7 @@
 .DS_Store
 __pycache__/
 .pytest_cache/
-.venv/
+.venv
 pilot/
 pilot-guide/logs/
 skills/model-routing/budgets.json

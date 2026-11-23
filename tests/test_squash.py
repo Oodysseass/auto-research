@@ -85,3 +85,19 @@ def test_set_aside(proj):
     assert r.returncode == 0, r.stdout + r.stderr
     assert (proj / "paper" / "main.tex").read_text() == "v0\n"
     assert g(proj, "log", "-1", "--format=%s", "work/T1-set-aside") == "draft"
+
+
+def test_squash_into_the_humans_branch(proj):
+    base = run(proj, "rev").stdout.strip()
+    workflow_commit(proj, "v1\n", "first rewrite")  # landed on main
+    main = g(proj, "rev-parse", "--abbrev-ref", "HEAD")
+    g(proj, "checkout", "-q", "-b", "work/T1")
+    workflow_commit(proj, "v2\n", "revise")
+    workflow_commit(proj, "v3\n", "revise again")
+    r = run(proj, "squash", "--since", base, "--into", main, "-m", "rewrite the model section")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert g(proj, "rev-parse", "--abbrev-ref", "HEAD") == main
+    assert g(proj, "log", "--format=%s").splitlines() == ["rewrite the model section", "init"]
+    assert (proj / "paper" / "main.tex").read_text() == "v3\n"
+    assert "work/T1" not in g(proj, "branch")
+    assert g(proj, "status", "--short") == ""

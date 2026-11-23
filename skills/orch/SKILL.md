@@ -188,7 +188,7 @@ context; every turn re-reads the whole context, so cost per turn grows with it; 
    in plain words, what changed in each section; then a blocking card "Approve this thread's changes to the paper?"
    (approve: they become one commit; keep working: your notes become the thread's next step; set aside: they move to a
    local branch and the paper returns to the thread start). Approve: `repos.py squash --since <base> -m "<message in the
-   human's style>"`. Keep working: `agenda.py set T<n> next="<the notes>"`, the thread stays first. Set aside:
+   human's style>"`, with `--into <the project branch in state.md>` when the thread worked on a `work/*` branch. Keep working: `agenda.py set T<n> next="<the notes>"`, the thread stays first. Set aside:
    `repos.py set-aside --since <base> --branch work/T<n>-set-aside`. If `squash` refuses (a commit not made by the
    workflow in between, or one already pushed), say why in one line and leave the commits as they are.
    Usage: `budgets.py mark --thread T<n> end`, then show `budgets.py usage --thread T<n>` as the last line of the thread

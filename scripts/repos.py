@@ -46,6 +46,9 @@ Usage (run from the project root, or pass --root):
                                      .work/.rw/thread-commits) by one commit with message M, after the human approved the
                                      thread's changes. Refuses (exit 3, nothing changed) if a commit in between is not a
                                      workflow commit, or if any is already on a remote branch. Index and working tree untouched.
+                                     --into B: the thread worked on a local work branch; the one commit lands on B
+                                     (the human's branch, at the thread start or holding only workflow commits), the
+                                     session switches to B (same files) and the work branch is removed.
   repos.py set-aside --since <base> --branch B
                                      move those commits to local branch B and return the current branch to <base>.
   repos.py pending                   how many workflow commits wait for approval.
@@ -398,8 +401,10 @@ def forget(root, commits):
     p.write_text("".join(c + "\n" for c in keep)) if p.is_file() else None
 
 
-def do_squash(root, since, message):
-    """Replace the workflow commits since `since` by one commit with `message`. Index and working tree untouched."""
+def do_squash(root, since, message, into=None):
+    """Replace the workflow commits since `since` by one commit with `message`. Index and working tree untouched.
+    With `into` (the human's branch, when the thread worked on a local work branch): the commit lands on `into`, whose
+    tip must be `since` or one of these commits; the session switches to `into` (same files) and the work branch goes."""
     require(root)
     top, _ = layout(root)
     branch, base, commits, foreign, remote = pending_commits(root, since)
@@ -411,19 +416,30 @@ def do_squash(root, since, message):
     if foreign or remote:
         print(f"not combined, the {len(commits)} commits stay as they are: {refusal(foreign, remote, top)}")
         return 3
-    old = (out(top, "rev-parse", "HEAD") or "").strip()
+    target = into or branch
+    head = (out(top, "rev-parse", "HEAD") or "").strip()
+    old = (out(top, "rev-parse", "--verify", "-q", f"refs/heads/{target}") or "").strip()
+    if not old:
+        raise UsageError(f"no branch {target}")
+    if target != branch and old != base and old not in commits:
+        print(f"not combined: {target} has moved on since the thread started ({old[:7]}); merge it by hand")
+        return 3
     tree = (out(top, "rev-parse", "HEAD^{tree}") or "").strip()
     r = subprocess.run(["git", "-C", str(top), "commit-tree", tree, "-p", base, "-m", message],
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise UsageError(f"commit-tree failed: {r.stderr.strip()}")
     new = r.stdout.strip()
-    git(top, "update-ref", f"refs/heads/{branch}", new, old, check=True)
+    git(top, "update-ref", f"refs/heads/{target}", new, old, check=True)
+    if target != branch:
+        git(top, "symbolic-ref", "HEAD", f"refs/heads/{target}", check=True)  # same tree: no file changes
+        git(top, "update-ref", "-d", f"refs/heads/{branch}", head, check=True)
     forget(root, commits)
     import decisions
-    decisions.log_entry(root, f"paper changes combined into one commit {new[:7]}", "orchestrator", "logged", "none",
-                        f"{len(commits)} workflow commits on {branch} ({', '.join(c[:7] for c in commits)}) after approval")
-    print(f"combined {len(commits)} commit(s) on {branch} into {new[:7]}: {message.splitlines()[0]}")
+    decisions.log_entry(root, f"paper changes combined into one commit {new[:7]} on {target}", "orchestrator", "logged",
+                        "none", f"{len(commits)} workflow commits ({', '.join(c[:7] for c in commits)}) after approval"
+                        + (f"; work branch {branch} removed" if target != branch else ""))
+    print(f"combined {len(commits)} commit(s) into {new[:7]} on {target}: {message.splitlines()[0]}")
     return 0
 
 
@@ -598,6 +614,7 @@ def main(argv=None):
     g = p.add_mutually_exclusive_group(); g.add_argument("--name-only", action="store_true"); g.add_argument("--stat", action="store_true")
     p = sub.add_parser("log"); p.add_argument("base")
     p = sub.add_parser("squash"); p.add_argument("--since", required=True); p.add_argument("-m", "--message", required=True)
+    p.add_argument("--into")
     p = sub.add_parser("set-aside"); p.add_argument("--since", required=True); p.add_argument("--branch", required=True)
     p = sub.add_parser("pending"); p.add_argument("--since")
     a = ap.parse_args(argv)
@@ -629,7 +646,7 @@ def main(argv=None):
         if a.cmd == "log":
             return do_log(root, a.base)
         if a.cmd == "squash":
-            return do_squash(root, a.since, a.message)
+            return do_squash(root, a.since, a.message, a.into)
         if a.cmd == "set-aside":
             return do_set_aside(root, a.since, a.branch)
         if a.cmd == "pending":
