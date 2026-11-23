@@ -119,7 +119,9 @@ A plain `kill <pid>` of the `rw` process, or closing its terminal window, now co
 that takes the running session down with it.
 
 You get a notification at every finished thread, at every stop, at the usage limit (it waits and resumes by itself) and
-on errors, so you never need to watch the terminal. `rw` also stops by itself when no committed thread is left, on an error
+on errors, so you never need to watch the terminal. In iTerm2, clicking a notification opens the tab of the session that
+sent it (if none appear: iTerm2 settings, Profiles, Terminal, enable Notification Center alerts and escape
+sequence-generated alerts). `rw` also stops by itself when no committed thread is left, on an error
 a human must fix, at `--stop-before`, or if you quit its Claude session.
 
 ## Working while rw runs (side sessions)

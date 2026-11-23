@@ -31,6 +31,51 @@ KINDS = ("agenda", "idea", "question", "deadend", "decision", "summary", "reques
 ORDER = {"agenda": 0, "request": 1}
 
 
+def session_tty():
+    """The terminal device of the nearest ancestor process that has one (the Claude session or the rw loop)."""
+    import subprocess
+    if os.environ.get("RW_NOTIFY_TTY"):
+        return os.environ["RW_NOTIFY_TTY"]
+    pid = os.getpid()
+    for _ in range(10):
+        try:
+            out = subprocess.run(["ps", "-o", "ppid=,tty=", "-p", str(pid)], capture_output=True, text=True,
+                                 timeout=3).stdout.split()
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if len(out) < 2:
+            return None
+        if out[1] not in ("??", "-"):
+            return f"/dev/{out[1]}"
+        pid = int(out[0])
+    return None
+
+
+def notify(title, message):
+    """Desktop notification. In iTerm2 it is iTerm2's own (escape code OSC 9 written to the session's terminal), so
+    clicking it brings that tab to the front. Elsewhere on macOS: an AppleScript notification. $RW_NOTIFY_CMD overrides."""
+    import subprocess
+    cmd = os.environ.get("RW_NOTIFY_CMD")
+    text = f"{title}: {message}".replace("\a", " ").replace("\033", " ")
+    try:
+        if cmd:
+            subprocess.run([cmd, title, message], timeout=5)
+            return
+        if os.environ.get("TERM_PROGRAM") == "iTerm.app" or os.environ.get("LC_TERMINAL") == "iTerm2":
+            tty = session_tty()
+            if tty:
+                with open(tty, "w") as f:
+                    f.write(f"\033]9;{text}\a")
+                return
+        if sys.platform == "darwin":
+            esc = lambda x: x.replace("\\", "\\\\").replace('"', '\\"')
+            subprocess.Popen(["osascript", "-e",
+                              f'display notification "{esc(message)}" with title "{esc(title)}" sound name "Glass"'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def d(root):
     return Path(root) / RW_DIR
 

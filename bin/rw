@@ -58,16 +58,7 @@ def say(msg):
 
 
 def notify(title, message):
-    cmd = os.environ.get("RW_NOTIFY_CMD")
-    try:
-        if cmd:
-            subprocess.run([cmd, title, message], timeout=5)
-        elif sys.platform == "darwin":
-            esc = lambda x: x.replace("\\", "\\\\").replace('"', '\\"')
-            subprocess.run(["osascript", "-e", f'display notification "{esc(message)}" with title "{esc(title)}" '
-                            'sound name "Glass"'], timeout=5, capture_output=True)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    rwctl.notify(title, message)
 
 
 def read_end(run):

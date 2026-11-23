@@ -636,17 +636,8 @@ def pre_tool_use(inp, proj):
 # Notifications, usage, context and limits
 
 def notify(title, message):
-    cmd = os.environ.get("RW_NOTIFY_CMD")
-    try:
-        if cmd:
-            subprocess.run([cmd, title, message], timeout=5)
-        elif sys.platform == "darwin":
-            esc = lambda x: x.replace("\\", "\\\\").replace('"', '\\"')
-            subprocess.Popen(["osascript", "-e",
-                              f'display notification "{esc(message)}" with title "{esc(title)}" sound name "Glass"'],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    if rwctl is not None:
+        rwctl.notify(title, message)
 
 
 def status_cache_path(inp):

@@ -42,3 +42,13 @@ def test_inbox_order_and_done(tmp_path):
     assert run(tmp_path, "inbox", "done", items[0]["name"]).returncode == 0
     assert len(rwctl.inbox_list(tmp_path)) == 2 and (tmp_path / ".work/.rw/inbox/done" / items[0]["name"]).is_file()
     assert run(tmp_path, "inbox", "add", "--kind", "nope", "--text", "x").returncode == 2
+
+
+def test_notify_uses_iterm_escape_on_the_session_tty(tmp_path, monkeypatch):
+    tty = tmp_path / "tty"
+    tty.write_text("")
+    monkeypatch.delenv("RW_NOTIFY_CMD", raising=False)
+    monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")
+    monkeypatch.setenv("RW_NOTIFY_TTY", str(tty))
+    rwctl.notify("rw: input needed in proj", "Approve the model?\a")
+    assert tty.read_text() == "\033]9;rw: input needed in proj: Approve the model? \a"
