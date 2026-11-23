@@ -140,6 +140,8 @@ context; every turn re-reads the whole context, so cost per turn grows with it; 
 6. Pick the thread: `python3 ~/dotclaude/scripts/agenda.py next`. `none`: run `/handoff project-done`.
    Set `state.md` `- stage:` to `<T-ID> (<stage ID> <title>)`, or `<T-ID> (<title>)` for a thread without a stage.
    Thread start: note the base revision (`repos.py rev`) and `python3 ~/dotclaude/scripts/budgets.py mark --thread T<n> start`.
+   A thread resumed from an earlier session keeps its briefs' `- base:`; a brief without one takes the commit of its
+   first Review log row (the text before the thread's first revision), never the current revision.
    Resolve the thread's `depth` if it is `auto` (rewrite, prose, restructuring with no statement change: light; new
    definitions, statements, proofs, designs: standard; main theorem or final deliverable: thorough) and record it with
    `agenda.py --by orchestrator set T<n> depth=<depth>`. Every brief of the thread gets `- depth:` and `- base:`.
