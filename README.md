@@ -100,10 +100,37 @@ algorithms") go into the brief and bind the later work.
 | `/workflow-guide <question>` | How the workflow itself works, answered from this README and `DESIGN.md`. |
 | `/intake [framing]` | Start a new project (once). |
 | `rw` | Autopilot through the agenda. |
+| `rw --one` | Autopilot for one thread, then it stops. |
 | `rw --stop-before T6` | Autopilot, stopping before thread T6 (or playbook stage S6). |
+| `rw stop` | From any terminal: finish the current thread, then stop cleanly. |
+| `rw stop --soon` | From any terminal: stop at the next clean point (after the current review round); it resumes there next time. |
+| `rw status` | Is `rw` running here, on which thread, since when, is a stop pending, what waits in the inbox. |
 
-Stopping `rw`: quit the Claude session (the loop stops with it), or Ctrl+C between sessions. At the subscription limit it
-waits for the reset and resumes; Enter resumes early.
+## Stopping rw
+
+Never Ctrl+C a running session: you cannot tell whether the thread finished. Instead:
+- `rw stop` (any terminal, or say "stop rw after this thread" in a side session): the current thread finishes and hands off
+  as usual, no new session starts, and you get a notification "stopped cleanly".
+- `rw stop --soon`: the same, but it hands off right after the current review round. Nothing is half done; the next `rw`
+  resumes from there.
+- `rw --one`: decide up front that it does one thread.
+
+You get a notification at every finished thread, at every stop, at the usage limit (it waits and resumes by itself) and
+on errors, so you never need to watch the terminal. `rw` also stops by itself when no committed thread is left, on an error
+a human must fix, at `--stop-before`, or if you quit its Claude session.
+
+## Working while rw runs (side sessions)
+
+Open a second terminal in the same project folder and run `claude`. While `rw` runs there, this is a side session:
+- Discuss and ask anything, read the paper, ask for quick probes: all as usual.
+- Whatever you keep (`/capture`, `/agenda ...`, "write it up", a `quick:` prompt) is queued, not done. `rw` applies it at
+  the start of its next session: agenda changes first (so a new priority takes effect on the next thread), commitments
+  after its current thread, ideas and dead ends into the project memory.
+- The side session never writes project files or commits: `rw` checks both repos around every review and would revert
+  anything it did not make, losing your change and the review.
+- Ask it "stop rw after this thread", or "what is rw doing?".
+
+When `rw` is not running, a plain session works normally again.
 
 ## When to discuss, commit, or run rw
 
@@ -115,7 +142,8 @@ waits for the reset and resumes; Enter resumes early.
   Use `rw --stop-before` to look before a given step.
 - **`raw:`** for anything unrelated to the project.
 
-A good rhythm: discuss, capture, fix the agenda, run `rw`, read the summaries and approvals, push.
+A good rhythm: discuss, capture, fix the agenda, run `rw`, read the summaries and approvals, push. While `rw` runs, keep
+thinking in a side session; your notes and priority changes reach it at its next session.
 
 ## When it asks you something
 
@@ -182,7 +210,7 @@ rounds. If a session asks you about those, it is a bug.
 2. Answer pending questions and checkpoints.
 3. Read the summaries since last time and the paper diff. Push.
 4. Discuss anything new, `/capture`, adjust `/agenda`.
-5. `rw`.
+5. `rw`, and a side session next to it for anything new. `rw stop` when you want it to pause cleanly.
 
 ## How a commitment is checked
 

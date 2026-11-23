@@ -3,8 +3,16 @@
 
 Each session works on the first `committed` thread of the agenda (.work/threads.md, scripts/agenda.py), read fresh every
 session, so agenda changes made in a plain session (/agenda) apply at the next session.
-Usage: rw [--stop-before <thread or stage>] [extra claude arguments, e.g. --permission-mode plan]
+Usage: rw [--one] [--stop-before <thread or stage>] [extra claude arguments, e.g. --permission-mode plan]
+       rw stop [--soon]     (from any terminal or a side session) stop the running loop gracefully
+       rw status            is rw running here, on which thread, is a stop pending, what waits in the inbox
+  --one              work on one thread, then stop (the session that ends with stage-done is the last).
   --stop-before T6   stop the loop instead of starting a session whose state.md `- stage:` line names T6 (or S8).
+  rw stop            the current session finishes its thread and hands off; no new session starts.
+  rw stop --soon     the orchestrator also hands off after the current review round's bookkeeping (a clean point).
+While the loop runs, .work/.rw/running.json marks it (scripts/rwctl.py); a plain claude session started in the project
+then is a side session: discussion and probes are free, anything kept goes to the inbox, applied by the next session.
+Notifications: each finished thread, every stop, the usage limit, errors.
 
 Each session runs `claude --model RW_MODEL --effort RW_EFFORT ... /orch`. The orchestrator asks the human inside the
 session (AskUserQuestion; a hook sends a notification). The session ends only through /handoff, which writes
@@ -37,6 +45,8 @@ from pathlib import Path
 RW_MODEL, RW_EFFORT = "claude-opus-5-5", "high"
 
 DOTCLAUDE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(DOTCLAUDE / "scripts"))
+import rwctl  # noqa: E402
 END = Path(".work/.rw/end.json")
 POLL = float(os.environ.get("RW_POLL", "1"))
 
@@ -136,6 +146,16 @@ def stage_matches(stage_line, token):
 
 
 def main(argv):
+    if argv[:1] in (["stop"], ["status"]):
+        if not Path(".work").is_dir():
+            print(f"rw: no .work/ in {os.getcwd()}. cd to the project root.", file=sys.stderr)
+            return 2
+        if argv[0] == "status":
+            print("\n".join(rwctl.status_lines(".")))
+            return 0
+        return rwctl.main(["stop"] + (["--soon"] if "--soon" in argv[1:] else []))
+    one = "--one" in argv
+    argv = [x for x in argv if x != "--one"]
     stop_before = None
     if "--stop-before" in argv:
         i = argv.index("--stop-before")
@@ -169,9 +189,21 @@ def main(argv):
         pass
     project = Path.cwd().name
     max_sessions = int(os.environ.get("RW_MAX_SESSIONS", "0"))
+    if rwctl.running("."):
+        print("rw: another rw loop is already running here (`rw status`). Stop it first (`rw stop`).", file=sys.stderr)
+        return 2
+    rwctl.clear_stop(".")  # a request left by an earlier run never stops this one
+    pid = os.getpid()
     n = 0
     try:
         while True:
+            req = rwctl.stop_request(".")
+            if req:
+                rwctl.clear_stop(".")
+                where = current_stage() or "the last session"
+                notify(f"rw: stopped in {project}", f"Stopped cleanly as you asked. Last: {where}.")
+                say(f"stopped cleanly as asked (last: {where}). Run `rw` to continue.")
+                return 0
             if stop_before and stage_matches(current_stage(), stop_before):
                 notify(f"rw: paused in {project}", f"Stopped before {stop_before}, as asked.")
                 say(f"stopped before {stop_before}: run `rw` and type your instruction as soon as the session opens")
@@ -182,13 +214,18 @@ def main(argv):
                 END.unlink()
             except OSError:
                 pass
+            rwctl.mark_running(".", pid, run, current_stage())
             say(f"session {n} starting")
             code = run_session(run, argv)
             d = read_end(run)
             outcome = d.get("outcome") if d else None
             reason = (d or {}).get("reason", "")
             if outcome in ("stage-done", "context"):
-                say(f"session {n} ended ({outcome}: {reason}). Next session starts now. Ctrl+C to stop.")
+                if outcome == "stage-done":
+                    notify(f"rw: thread finished in {project}", reason or "A thread finished.")
+                    if one:
+                        rwctl.request_stop(".", "thread")
+                say(f"session {n} ended ({outcome}: {reason}). `rw stop` ends the loop cleanly.")
                 time.sleep(2)
             elif outcome == "limit":
                 notify(f"rw: usage limit in {project}", "Paused until the limit resets.")
@@ -210,8 +247,10 @@ def main(argv):
                 return 0
     except KeyboardInterrupt:
         print()
-        say("stopped (Ctrl+C)")
+        say("stopped (Ctrl+C). Next time, `rw stop` from another terminal stops at a clean point.")
         return 130
+    finally:
+        rwctl.clear_running(".", pid)
 
 
 if __name__ == "__main__":

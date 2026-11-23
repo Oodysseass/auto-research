@@ -57,6 +57,7 @@ A workflow project has two repos (`~/dotclaude/scripts/repos.py`). Each commit g
 | request recorded (a commitment) | .work | `record request on lemma 2 wording` |
 | agenda changed | .work | `reorder agenda, park simulation`, `add overlap thread` |
 | discussion captured | .work | `record discussion of partial overlap` |
+| side-session inbox applied | .work | `apply notes from a side session` |
 | request done | .work | `update project state after lemma 2 wording` |
 | one-time project update | .work | `update workflow files to the current templates` |
 | handoff | .work | `update project state after proofs` |

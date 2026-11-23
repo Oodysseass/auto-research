@@ -399,3 +399,13 @@ def test_project_update_adds_agenda_and_swaps_direct_mode(env, proj):
     assert "issues/probes/" in (proj / ".work" / ".gitignore").read_text()
     again = subprocess.run([sys.executable, str(UPD), "--root", str(proj)], capture_output=True, text=True)
     assert again.stdout.strip() == "up to date" and (proj / "CLAUDE.md").read_text() == md
+
+
+def test_project_update_moves_untracked_stubs(env, proj):
+    (proj / "CLAUDE.md").write_text("# Project\n\n## Working mode\n\nx\n")
+    (proj / ".work" / "sessions").mkdir(exist_ok=True)
+    (proj / ".work" / "sessions" / "20261118-1937-abc-stub.md").write_text("- captured: no\n")
+    r = subprocess.run([sys.executable, str(UPD), "--root", str(proj), "--no-commit"], capture_output=True, text=True)
+    assert r.returncode == 0 and "moved 1 capture stub" in r.stdout
+    assert (proj / ".work" / ".rw" / "stubs" / "20261118-1937-abc-stub.md").is_file()
+    assert not (proj / ".work" / "sessions" / "20261118-1937-abc-stub.md").exists()

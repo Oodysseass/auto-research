@@ -13,7 +13,8 @@ Only items the human ticked in the capture dialog are written. Writers:
         write .work/sessions/<YYYYMMDD-HHMM>-<sid8>.md from F (the one-page session summary) and mark the session captured;
         also marks every pending stub this capture covered (--covers STUB ...)
   capture.py stub --session SID --transcript P
-        (SessionEnd hook) write .work/sessions/<ts>-<sid8>-stub.md unless the session was captured
+        (SessionEnd hook) write .work/.rw/stubs/<ts>-<sid8>-stub.md unless the session was captured (ignored by the
+        .work repo, so ending a session never makes it dirty; stubs in .work/sessions/ from older versions still count)
   capture.py pending [--json]
         stubs not yet captured: session, transcript, date
   capture.py captured --session SID
@@ -34,6 +35,7 @@ import decisions  # noqa: E402
 IDEAS = Path(".work") / "ideas.md"
 DEADENDS = Path(".work") / "deadends.md"
 SESSIONS = Path(".work") / "sessions"
+STUBS = Path(".work") / ".rw" / "stubs"  # ignored by the .work repo: a stub never makes it dirty
 IDEA_STATUSES = ("open", "pursued", "answered", "rejected")
 IDEAS_PREAMBLE = """# Ideas
 
@@ -137,7 +139,7 @@ def do_stub(root, session, transcript):
     if is_captured(root, session):
         print("captured already; no stub")
         return 0
-    d = Path(root) / SESSIONS
+    d = Path(root) / STUBS
     d.mkdir(parents=True, exist_ok=True)
     out = d / f"{datetime.now().strftime('%Y%m%d-%H%M')}-{sid8(session)}-stub.md"
     out.write_text(f"# Capture pending\n\nThe session ended without a capture. The next session offers the capture dialog "
@@ -148,7 +150,8 @@ def do_stub(root, session, transcript):
 
 def pending(root):
     out = []
-    for f in session_files(root):
+    stubs = Path(root) / STUBS
+    for f in session_files(root) + (sorted(stubs.glob("*.md")) if stubs.is_dir() else []):
         if not f.name.endswith("-stub.md"):
             continue
         t = f.read_text()

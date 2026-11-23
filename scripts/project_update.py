@@ -11,6 +11,7 @@ Conversation mode and the agenda:
 - .work/threads.md is created from the playbook in state.md (`- playbook:`): one thread per stage, stages before the current
   one (`- stage:`) done (agenda.py seed --current). Without a known playbook it starts empty.
 - .work/ideas.md and .work/sessions/README.md are created from the templates; .work/.gitignore gets `issues/probes/`.
+- capture stubs left untracked in .work/sessions/ move to .work/.rw/stubs/ (ignored), so they never make the repo dirty.
 - .work/requests.md is created from the template.
 - .work/approvals.md gets the request rows of the template's Class table that it lacks.
 - .work/briefs/_template.md gets the `- request:` field.
@@ -159,6 +160,22 @@ def update_agenda(root):
     return changed
 
 
+def move_stubs(root):
+    """Untracked *-stub.md files in .work/sessions/ move to .work/.rw/stubs/. Returns the moved names."""
+    work, moved = root / ".work", []
+    src = work / "sessions"
+    for f in sorted(src.glob("*-stub.md")) if src.is_dir() else []:
+        r = subprocess.run(["git", "-C", str(work), "ls-files", "--error-unmatch", "--", f"sessions/{f.name}"],
+                           capture_output=True)
+        if r.returncode == 0:
+            continue  # tracked: leave it where history has it
+        dst = work / ".rw" / "stubs" / f.name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        f.rename(dst)
+        moved.append(f.name)
+    return moved
+
+
 def update_brief_template(root):
     p = root / ".work" / "briefs" / "_template.md"
     if not p.is_file():
@@ -202,13 +219,16 @@ def main(argv=None):
         if p:
             changed.append(p)
             print(what)
+    moved = move_stubs(root)
+    if moved:
+        print(f"moved {len(moved)} capture stub(s) to .work/.rw/stubs/")
     for p in update_agenda(root):
         changed.append(p)
         print(f"created or updated .work/{p.relative_to(root / '.work')}")
     if not (root / resources.MANIFEST).exists():
         if resources.do_init(root) == 0:
             changed.append(root / resources.MANIFEST)
-    if not changed and not c:
+    if not changed and not c and not moved:
         print("up to date")
     if changed and not a.no_commit and (root / ".work" / ".git").exists():
         rel = [str(p.relative_to(root / ".work")) for p in changed]

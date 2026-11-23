@@ -318,13 +318,45 @@ def test_digest_on_first_prompt_then_relevant_items(env, proj):
 def test_session_end_stub_and_capture_offer(env, proj, tmp_path):
     start(env)
     hook(env, "session-end", {"session_id": "s1", "transcript_path": "/t/s1.jsonl"})
-    assert not list((proj / ".work").glob("sessions/*-stub.md"))  # no conversation prompt yet
+    assert not list((proj / ".work").glob(".rw/stubs/*-stub.md"))  # no conversation prompt yet
     hook(env, "prompt", {"session_id": "s1", "prompt": "let us discuss liveness"})
     hook(env, "session-end", {"session_id": "s1", "transcript_path": "/t/s1.jsonl"})
-    stubs = list((proj / ".work").glob("sessions/*-stub.md"))
+    stubs = list((proj / ".work").glob(".rw/stubs/*-stub.md"))
     assert len(stubs) == 1 and "/t/s1.jsonl" in stubs[0].read_text()
     out = ctx(hook(env, "session-start", {"session_id": "s2", "source": "startup"}))
     assert "Capture pending" in out and "/t/s1.jsonl" in out
     hook(env, "prompt", {"session_id": "s3", "prompt": "x"}, RW_LOOP="1")
     hook(env, "session-end", {"session_id": "s3"}, RW_LOOP="1")
-    assert len(list((proj / ".work").glob("sessions/*-stub.md"))) == 1
+    assert len(list((proj / ".work").glob(".rw/stubs/*-stub.md"))) == 1
+
+
+def rw_running(proj):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import rwctl
+    rwctl.mark_running(proj, os.getpid(), "r1", "T7 (M4 safety fix)")
+    return rwctl
+
+
+def test_side_session_notes_queue_and_stop(env, proj, tmp_path):
+    rwctl = rw_running(proj)
+    out = ctx(hook(env, "session-start", {"session_id": "s1", "source": "startup"}))
+    assert "Side session" in out and "T7 (M4 safety fix)" in out and "Conversation mode" not in out
+    p = ctx(hook(env, "prompt", {"session_id": "s1", "prompt": "what if the network is weaker?"}))
+    assert "Side session" in p and "inbox add" in p and "request.py record" not in p
+    q = ctx(hook(env, "prompt", {"session_id": "s1", "prompt": "quick: fix the typo in the intro"}))
+    assert "queued, not run" in q and "--kind request" in q and "Step 1, before anything else" not in q
+    # rw commits and claims changes do not block the side session
+    (proj / "paper" / "main.tex").write_text("rw edit\n")
+    commit(proj, "revise proof of lemma 1")
+    (proj / ".work" / "claims.md").write_text("C1 checked\n")
+    assert hook(env, "stop", {"session_id": "s1"}) == ""
+    rwctl.clear_running(proj, os.getpid())
+    assert hook(env, "stop", {"session_id": "s1"})["decision"] == "block"
+
+
+def test_soft_stop_reaches_orchestrator(env, proj):
+    rwctl = rw_running(proj)
+    rwctl.request_stop(proj, "round")
+    out = hook(env, "post-agent", agent_call(), RW_LOOP="1", RW_RUN="r1")
+    assert "stopped on request" in ctx(out)
+    assert hook(env, "post-agent", agent_call()) == ""  # outside rw: nothing

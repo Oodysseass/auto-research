@@ -47,7 +47,7 @@ def test_stub_pending_and_summary(root, tmp_path):
     assert len(p) == 1 and p[0]["transcript"] == "/t/x.jsonl"
     f = tmp_path / "sum.md"
     f.write_text("We discussed overlap.\n")
-    r = run(root, "summary", "--session", "s-2", "--file", str(f), "--covers", f".work/sessions/{stub}")
+    r = run(root, "summary", "--session", "s-2", "--file", str(f), "--covers", f".work/.rw/stubs/{stub}")
     assert r.returncode == 0, r.stderr
     assert json.loads(run(root, "pending", "--json").stdout) == []
     assert run(root, "captured", "--session", "s-2").returncode == 0

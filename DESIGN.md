@@ -31,12 +31,17 @@ The workflow makes Claude Code a research partner with a team of specialist agen
 | Conversation (default) | `claude` in a project | research discussion with project context (`converse` skill); quick probes allowed; capture at natural breaks |
 | Commitment | say "write it up", "prove it", "restructure", "drop X", "make Y first", accept the session's offer, or prefix `quick:` / `full:` | request flow (`request` skill): record with the agreed scope, assess impact, brief, agents, gates, packet |
 | Agenda | `/agenda`, or ask in conversation | planning only: show the threads in priority order; add, reorder, park, resume, drop, or replace the slate. Never starts work; never blocks on a contract question |
-| Autopilot | `rw` | works through the agenda: the first committed thread, one thread per session, re-reading the agenda each session; and deferred requests; restarts sessions itself; asks blocking decisions and checkpoints in session with a notification and continues; at the subscription limit waits for the reset and resumes; stops on project done, an error, a session that ends without a handoff, or a stage or session cap given at start |
+| Autopilot | `rw` | works through the agenda: the first committed thread, one thread per session, re-reading the agenda each session; and deferred requests; restarts sessions itself; asks blocking decisions and checkpoints in session with a notification and continues; at the subscription limit waits for the reset and resumes; stops on project done, an error, a session that ends without a handoff, a stage or session cap given at start, `--one` (after one thread), or a graceful stop (`rw stop`: after the current thread; `rw stop --soon`: after the current review round); notifies at every finished thread and every stop |
+| Side session | `claude` in a project while `rw` runs there | discussion and quick probes as usual; anything kept (captures, agenda changes, commitments) is queued in an inbox and applied by `rw`'s next session; writes no project or `.work` file |
 | Outside the harness | prefix `raw:` or a folder without `.work/` | plain Claude Code. In a `.work/` project, `raw:` skips the request flow only: the rules card, digest and Stop and PreCompact guards still apply |
 
 Prefixes `quick:` and `full:` override the default gate depth of a commitment.
 
 **Agenda.** `.work/threads.md` lists the project's threads of work in priority order, with status exploring, committed, parked, done or dropped. Intake seeds it from the playbook, one thread per stage; from then on the agenda, not the playbook, sets the order. `scripts/agenda.py` is its only writer and logs every change in `decisions.md`. A project from before the agenda gets one from `project_update.py` (seeded from its playbook and current stage) before `rw` works on it; an open request is finished first. Agenda changes are planning: they apply at once, are logged, record no request and start nothing. Approach, style or outline the human states with them goes verbatim into `BRIEF.md` as a dated addendum. A thread that would need a contract change gets a `decide first:` question, asked as a blocking card when the thread starts (or at once if the human wants); the contract changes only through that card.
+
+**Side sessions.** While `rw` runs, it marks itself in `.work/.rw/running.json`. A plain session started then is a side session: `rw` checks both repos around every review and reverts what it did not make, so a side session writes nothing in `.work/` or the paper and commits nothing. What the human keeps goes to `.work/.rw/inbox/` (`scripts/rwctl.py`); the orchestrator applies it at the start of its next session, agenda changes first, commitments as deferred requests. A marker whose process is gone is ignored.
+
+**Stopping `rw`.** `rw stop` (any terminal, or asked in a side session) lets the current session finish its thread and starts no new one; `rw stop --soon` also makes the orchestrator hand off after the current review round's bookkeeping, signalled by the PostToolUse hook like the context threshold. `rw --one` stops after one thread. `rw status` shows the thread, the start time, a pending stop and the inbox. Ctrl+C inside a session is never needed.
 
 **Quick probes**: cheap checks during conversation (counterexample attempt, literature check, model-conformance check), one cheap dispatch each, output in `.work/issues/probes/` (not committed). Labeled "probe, unverified". They never change claim statuses and are kept only if captured.
 
@@ -64,10 +69,11 @@ Prefixes `quick:` and `full:` override the default gate depth of a commitment.
     requests.md                 request registry
     resources.manifest          per file in resources/: path, sha256, size, date seen, origin, how it was handled, anomaly, summary
     usage.tsv                   tokens per dispatch, by brief and stage type (PostToolUse hook)
-    .rw/                        session-end marker for rw; ignored by the .work repo's own .gitignore
+    .rw/                        ignored by the .work repo: rw's session-end marker, running marker and stop request,
+                                the side-session inbox, capture stubs
     briefs/ issues/ packets/ handoffs/ retro/
     issues/probes/              quick probe outputs; ignored by the .work repo
-    sessions/                   session summaries and capture stubs
+    sessions/                   session summaries
 ```
 
 - Excludes go in `.git/info/exclude` (never a committed `.gitignore`, which would reveal the workflow), prefixed with the project's subfolder path when the project is not the repo root. They cover `.work/`, `CLAUDE.md`, `.claude/`, `resources/` and build `output/`.
@@ -116,16 +122,16 @@ Dispatched only by the orchestrator (main session). Shared rules in the `agent-p
 
 All hooks live in `hooks/rw_hooks.py`. Except the status line, they do nothing outside a project with `.work/` (found through `$CLAUDE_PROJECT_DIR`, so a session must start at the project folder), and fail open on script errors.
 
-- SessionStart: binding files; the project digest (start of `state.md` and the latest handoff); outside `rw`, the conversation-mode note, pending captures, unprocessed files in `resources/`, and open or deferred requests; after compaction, an instruction to hand off and re-read the binding files. Records the baseline that Stop and PreCompact compare against.
-- UserPromptSubmit: rules card every prompt. Outside `rw`: every typed prompt is saved; a `quick:` or `full:` prompt goes to the `request` skill; any other prompt (not `raw:` or `/`) gets the conversation note, plus the full digest (agenda, open questions, ideas, dead ends) on the first prompt, after compaction and when `threads.md`, `ideas.md`, `deadends.md` or `state.md` changed, and otherwise the ideas and dead ends that share words with the prompt.
+- SessionStart: binding files; the project digest (start of `state.md` and the latest handoff); while `rw` runs, the side-session note; otherwise outside `rw`, the conversation-mode note, pending captures, unprocessed files in `resources/`, and open or deferred requests; after compaction, an instruction to hand off and re-read the binding files. Records the baseline that Stop and PreCompact compare against.
+- UserPromptSubmit: rules card every prompt. Outside `rw`: every typed prompt is saved; a `quick:` or `full:` prompt goes to the `request` skill; any other prompt (not `raw:` or `/`) gets the conversation note, plus the full digest (agenda, open questions, ideas, dead ends) on the first prompt, after compaction and when `threads.md`, `ideas.md`, `deadends.md` or `state.md` changed, and otherwise the ideas and dead ends that share words with the prompt. In a side session the note says to queue kept items, and a `quick:` or `full:` prompt is queued as a request instead of run.
 - PreCompact: blocks manual compaction with unrecorded work (as for Stop); never blocks auto-compaction (writes a snapshot instead).
-- Stop: blocks only for unrecorded changes to the paper, deliverable or claims: project commits, uncommitted project files this session wrote with file tools (the human's own edits do not count), and `.work/claims.md`. A change is recorded once `state.md` is updated after it. Never for discussion, never for the workflow's own bookkeeping. Under `rw` it also marks the session ended and, on an `/orch` turn, keeps the session from ending while it should ask or wait.
+- Stop: blocks only for unrecorded changes to the paper, deliverable or claims: project commits, uncommitted project files this session wrote with file tools (the human's own edits do not count), and `.work/claims.md`. A change is recorded once `state.md` is updated after it. Never for discussion, never for the workflow's own bookkeeping. In a side session only the session's own file edits count, never `rw`'s commits. Under `rw` it also marks the session ended and, on an `/orch` turn, keeps the session from ending while it should ask or wait.
 - PreToolUse on file tools and Bash: reviewer write guard, the summarizer's packets-only guard, and a push guard that refuses pushing `.work` or workflow branches.
 - PreToolUse on AskUserQuestion: a desktop notification that input is needed.
-- PostToolUse on Agent: logs tokens per dispatch to `.work/usage.tsv` and a global log; near the context limit, tells the orchestrator to finish the round and hand off.
+- PostToolUse on Agent: logs tokens per dispatch to `.work/usage.tsv` and a global log; near the context limit, or after `rw stop --soon`, tells the orchestrator to finish the round and hand off.
 - StopFailure on the usage limit: snapshot handoff if work is unrecorded, end marker with the reset time for `rw`, notification.
 - Status line (every project): model, context use, current stage; caches the data the PostToolUse and StopFailure hooks need.
-- SessionEnd: outside `rw`, a capture stub when the session had conversation prompts and no capture.
+- SessionEnd: outside `rw`, a capture stub (in `.work/.rw/stubs/`, so it never makes the repo dirty) when the session had conversation prompts and no capture.
 
 ## 9. Writing and domain knowledge
 
@@ -169,6 +175,8 @@ Decisions that changed the design, with reasons. Append new entries.
 12. Conversation-first mode built, and an editable agenda (`threads.md`) replaces the fixed playbook stage order for `rw`: research intentions change during a project (new directions, reprioritised or dropped work), and the human must be able to reshape the plan in conversation without editing the contract.
 13. Plain words for the human, IDs only in `Refs:`: in the first live project, questions and reports were dense with claim, requirement, assumption and decision IDs and brief line pointers, and the human could not follow them.
 14. Agenda edits are planning, not requests: replacing the slate in the first live project was recorded as a request and blocked on a contract card before the plan changed; scope questions now wait for the thread that needs them.
+15. Side sessions with an inbox: the human wants to think and ask while `rw` works, but any write to `.work/` or the paper during a review is reverted by the write guard and loses the review (capture stubs alone could trigger it); kept items are queued and applied between sessions.
+16. Graceful stop (`rw stop`, `--soon`, `--one`) and thread notifications: Ctrl+C at a random point could leave a thread half done, and the human should not have to watch a terminal to catch the moment `rw` moves to the next thread.
 
 ## 13. Status
 

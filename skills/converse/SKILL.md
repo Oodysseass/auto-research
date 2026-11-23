@@ -48,3 +48,17 @@ a capture (as an idea or a dead end). Never run a probe the human did not ask fo
 
 At a topic change, before a commitment, and when the human signs off, offer: "Capture this discussion?" On yes, or on
 `/capture`, follow the `capture` skill. Never write ideas, dead ends or decisions without the dialog.
+
+## Side session (rw is running)
+
+The session start says so when an `rw` loop runs in this project. Discussion and quick probes work as above. Everything
+else changes, because `rw` checks both repos around every review and reverts any change it did not make:
+- Write no file in `.work/` or the paper, and commit nothing. Probes write only to `.work/issues/probes/`, which is ignored.
+- What the human keeps goes to the inbox, applied by `rw` at the start of its next session:
+  - a commitment ("write it up", a `quick:` prompt): `python3 ~/dotclaude/scripts/rwctl.py inbox add --kind request --text "<the prompt verbatim>" --scope "<agreed scope>"`;
+    `rw` runs it after its current thread, as a deferred request;
+  - an agenda change: `python3 ~/dotclaude/scripts/rwctl.py inbox add --kind agenda --text "<the human's words>"` (the `agenda` skill says so in a side session);
+  - a capture: the `capture` skill writes each ticked item to the inbox instead of the files.
+  Say in one line what was queued and that `rw` applies it at its next session.
+- "Stop rw", "let it finish and stop": run `rw stop` (the current thread finishes, no new session starts) or
+  `rw stop --soon` (it also hands off after the current review round). "What is rw doing": `rw status`.

@@ -102,7 +102,9 @@ you commit that producer's output, so it is never reported as new.
 End the session only through `/handoff`, with one outcome:
 - `stage-done`: the thread's work for this session is done (its briefs `done`, approvals given). `rw` starts the next session,
   which takes the next committed thread.
-- `context`: the context threshold hook fired. Finish the current round's bookkeeping first. `rw` resumes in a fresh session.
+- `context`: the context threshold hook fired, or the human asked `rw` to stop soon (`rw stop --soon`; the hook says so).
+  Finish the current round's bookkeeping first. `rw` resumes in a fresh session, or ends the loop if a stop was asked.
+A plain `rw stop` needs nothing from you: finish the thread as usual; `rw` starts no new session.
 - `project-done`: no thread is `committed` any more (`agenda.py next` prints `none`).
 - `error`: something only a human can fix outside the workflow (a missing tool, a broken repo). Put it in a blocking card first if you can.
 
@@ -123,6 +125,15 @@ context; every turn re-reads the whole context, so cost per turn grows with it; 
    `*-auto-*.md` snapshot); `.work/contract.md`; `.work/approvals.md`; `resources/BRIEF.md`; the playbook file
    `~/dotclaude/skills/intake/playbooks/<playbook>.md`; open ideas and questions in `.work/ideas.md` that the thread names.
 3. Load the `model-routing`, `review-gates` and `commit-style` skills. Check `resources/` against the manifest (above).
+3b. Inbox from side sessions: `python3 ~/dotclaude/scripts/rwctl.py inbox list --json` (agenda changes first). Apply each,
+   then `rwctl.py inbox done <name>`:
+   - `agenda`: the agenda skill, steps 3 to 5, with its `text` as the human's request (`--by human`).
+   - `request`: write `text` to a scratch file, `request.py record --text-file <file> --slug <slug> --title "<title>"
+     [--scope "<scope>"]`, then `request.py close RQ<n> --status deferred --summary "queued in a side session"`. Step 8 runs it.
+   - `idea`, `question`: `capture.py idea --text ... --kind ...`; `deadend`: `capture.py deadend --what <before |> --why <after |>`;
+     `decision`: `capture.py decision --title <text> --reason "decided in a side session"`;
+     `summary`: write `text` to a scratch file, `capture.py summary --session <session> --file <file>`.
+   Commit the `.work` repo ("apply notes from a side session"). Mention what was applied in the handoff.
 4. Pending decisions: `decisions.py list`. Ask every `open` card now (blocking first). Requeued briefs in `state.md` run first.
 5. Open issues: for each artifact with reports in `.work/issues/`, run
    `python3 ~/dotclaude/scripts/review_status.py .work/issues <slug>` and keep every artifact whose status is not `converged`.

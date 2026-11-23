@@ -140,3 +140,36 @@ def test_refuses_when_project_repo_tracks_workflow_file(setup):
     subprocess.run(["git", "-C", str(proj), "add", "-f", "CLAUDE.md"], check=True)
     r, _ = rw(proj, env, "quit")
     assert r.returncode == 2 and "workflow files tracked by the project repo: CLAUDE.md" in r.stderr and not calls(tmp)
+
+
+def test_stop_status_and_one(setup):
+    proj, env, tmp = setup
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import rwctl
+    r = subprocess.run([sys.executable, str(RW), "stop"], cwd=proj, env=env, capture_output=True, text=True)
+    assert r.returncode == 1 and "not running" in r.stdout
+    r = subprocess.run([sys.executable, str(RW), "status"], cwd=proj, env=env, capture_output=True, text=True)
+    assert "not running" in r.stdout
+    r, _ = rw(proj, env, "stage-done,stage-done,stage-done", "--one")
+    assert r.returncode == 0 and len(calls(tmp)) == 1 and "stopped cleanly" in r.stdout
+    assert not (proj / ".work/.rw/running.json").exists() and rwctl.stop_request(proj) is None
+    assert "thread finished" in (tmp / "notes.txt").read_text()
+
+
+def test_stop_request_ends_loop_before_next_session(setup):
+    proj, env, tmp = setup
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import rwctl
+    p = subprocess.Popen([sys.executable, str(RW)], cwd=proj, env=dict(env, FAKE_PLAN="context,context,context,context"),
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for _ in range(100):
+        if rwctl.running(proj):
+            break
+        time.sleep(0.1)
+    assert rwctl.running(proj)["pid"] == p.pid
+    r = subprocess.run([sys.executable, str(RW), "stop", "--soon"], cwd=proj, env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and rwctl.stop_request(proj)["when"] == "round"
+    out, _ = p.communicate(timeout=60)
+    assert "stopped cleanly" in out
+    assert len(calls(tmp)) <= 2  # the session running when the stop was asked, at most
+    assert not (proj / ".work/.rw/running.json").exists()

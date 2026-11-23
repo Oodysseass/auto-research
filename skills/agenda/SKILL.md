@@ -17,6 +17,10 @@ rules card 15: plain words, IDs only in a trailing `Refs:`.
 1. `python3 $A list`. Show it as a short numbered table: position, title, status, next step (thread IDs in a last column).
    Say that `rw` works on the first `committed` thread and re-reads the agenda at every session.
 2. No request: ask what to change, or stop.
+2b. Side session (the session start says `rw` is running), instead of steps 3 to 6: change nothing yourself. Queue the
+   request verbatim,
+   `python3 ~/dotclaude/scripts/rwctl.py inbox add --kind agenda --text "<the human's words>"`, say that `rw` applies it at the start of its next session (the
+   current thread finishes first), and offer `rw stop` if they want it to stop after this thread. Then stop.
 3. Apply the plan the human states, in the order they give, with `--by human --reason "<the human's words, short>"`:
    - New threads: `add --title ... --goal ... [--covers <R-, DL- IDs it serves>]`, `committed` unless the human says to
      explore it first. Write goals in the human's terms (the section, what it should contain).

@@ -13,6 +13,10 @@ it), adds the conversation note, and a digest of the agenda, ideas and dead ends
 when those files changed; otherwise the ideas and dead ends that share words with the prompt. A `quick:` or `full:` prefix
 is a commitment at once (request skill). `raw:` bypasses the harness; `/` commands pass through.
 session-end writes a capture stub (scripts/capture.py) when a conversation session ended without a capture.
+Side session: a plain session while an rw loop runs in the project (scripts/rwctl.py running marker). It discusses and
+probes freely; anything kept goes to the inbox (.work/.rw/inbox/), applied by rw's next session; it writes no .work file,
+no paper file and commits nothing, so rw's write guard never sees it. Its Stop check counts only its own file edits.
+A graceful stop (`rw stop --soon`) reaches the orchestrator through post-agent, like the context threshold.
 Stop and PreCompact block only for unrecorded work: commits to the project, uncommitted project edits made by this session's
 file tools, and changes to .work/claims.md, each newer than the last change of .work/state.md. Workflow bookkeeping elsewhere
 in .work/ never counts.
@@ -38,10 +42,11 @@ try:
     import resources  # noqa: E402
     import agenda  # noqa: E402
     import capture  # noqa: E402
+    import rwctl  # noqa: E402
     repos.TIMEOUT = 5
     IMPORT_ERROR = None
 except Exception as _e:  # fail open: reported and ignored in main()
-    repos = request = resources = agenda = capture = None
+    repos = request = resources = agenda = capture = rwctl = None
     IMPORT_ERROR = _e
 RULES_CARD = DOTCLAUDE / "rules-card.md"
 STATE_DIR = Path(os.environ.get("RW_HOOKS_STATE_DIR", Path(tempfile.gettempdir()) / "rw-hooks"))
@@ -154,6 +159,16 @@ def session_edits(inp):
     return out
 
 
+def side_session(proj):
+    """True in a plain session while an rw loop runs in this project."""
+    if os.environ.get("RW_LOOP"):
+        return False
+    try:
+        return rwctl.running(proj) is not None
+    except Exception:
+        return False
+
+
 def unrecorded_work(inp, proj):
     """Work since session start that state.md does not reflect: project commits, uncommitted project files this session
     wrote (all changed files if there is no transcript), and claims.md. A change counts as recorded when state.md
@@ -163,6 +178,7 @@ def unrecorded_work(inp, proj):
     if base is None:
         return None
     now = snapshot(proj)
+    side = side_session(proj)
     st = proj / ".work" / "state.md"
     recorded_at = mtime(st) if now["state"] != base.get("state") else float("-inf")
     pending = lambda t: t > recorded_at
@@ -170,21 +186,21 @@ def unrecorded_work(inp, proj):
     old = base.get("heads") or {"project": base.get("head"), "work": None}
     top, sub = repos.layout(proj)
     a, b = old.get("project"), now["heads"].get("project")
-    if top and b and a != b:
+    if top and b and a != b and not side:  # in a side session, commits are rw's, not this session's
         log = git(top, "log", "--format=%ct %h %s", f"{a}..{b}" if a else b, *repos.spec(sub)) or ""
         for line in log.splitlines():
             t, rest = line.split(" ", 1)
             if pending(int(t)):
                 commits.append(f"project {rest}")
     changed = []
-    if now["claims"] != base.get("claims") and pending(mtime(proj / ".work" / CLAIMS)):
+    if now["claims"] != base.get("claims") and pending(mtime(proj / ".work" / CLAIMS)) and not side:
         changed.append(f".work/{CLAIMS}")
     mine = session_edits(inp)
     was = base.get("dirty") or {}
     for rel, h in sorted(now["dirty"].items()):
         if was.get(rel) == h or not pending(mtime(proj / rel)):
             continue
-        if mine is None or os.path.realpath(proj / rel) in mine:
+        if (mine is None and not side) or (mine is not None and os.path.realpath(proj / rel) in mine):
             changed.append(rel)
     if not changed and not commits:
         return None
@@ -304,6 +320,17 @@ def digest_cache(inp):
     return STATE_DIR / f"{sid}.digest"
 
 
+def side_notes(proj, run):
+    """Session-start lines for a side session (a plain session while rw runs)."""
+    return [f"Side session: rw is running in this project (on {run.get('thread') or 'its first session'}, since "
+            f"{run.get('started')}). Load the `converse` skill and follow its side-session rules: discuss and run quick "
+            "probes freely, but write no .work or paper file and commit nothing, because rw's write guard would revert "
+            "it. Anything the human keeps (capture, agenda changes, commitments) goes to the inbox: "
+            "`python3 ~/dotclaude/scripts/rwctl.py inbox add --kind <kind> --text \"...\"`; rw applies it at its next "
+            "session. To stop rw cleanly: `rw stop` (after the current thread) or `rw stop --soon` (after the current "
+            "review round). `rw status` shows what it is doing."]
+
+
 def conversation_notes(proj):
     """Session-start lines for conversation mode (a plain `claude` session, not under rw)."""
     out = ["Conversation mode: this session is a research discussion with the project's context. Load the `converse` "
@@ -349,7 +376,10 @@ def session_start(inp, proj):
         save_baseline(inp, proj)
     parts = ["Research workflow project (.work/ present). Binding: .work/contract.md, model.md, glossary.md, claims.md, "
              "resources/BRIEF.md. Follow ~/.claude/rules-card.md."]
-    if not os.environ.get("RW_LOOP"):
+    run = None if os.environ.get("RW_LOOP") else (rwctl.running(proj) if rwctl else None)
+    if run:
+        parts += side_notes(proj, run)
+    elif not os.environ.get("RW_LOOP"):
         parts += conversation_notes(proj)
         try:
             digest_cache(inp).unlink()  # the first prompt (or the first after compaction) gets the full digest
@@ -392,17 +422,29 @@ def prompt(inp, proj):
                     "nothing in resources/ or .work/, dispatch no agents, run no gates, commit nothing unless asked.\n")
         elif text.startswith("/"):
             pass
+        elif re.match(r"(?i)(quick|full)\s*:", text) and side_session(proj):
+            save_prompt(inp)
+            ctx += ("\nSide session (rw is running): this commitment is queued, not run. "
+                    "`python3 ~/dotclaude/scripts/rwctl.py inbox add --kind request --text \"<the prompt verbatim>\"`; "
+                    "tell the human rw does it after its current thread. Do not load the request skill.\n")
         elif re.match(r"(?i)(quick|full)\s*:", text):
             ctx += record_note(save_prompt(inp), "Commitment (`quick:` or `full:` prefix): this prompt is a request.")
         else:
             save_prompt(inp)
-            ctx += ("\nConversation: discuss with the project's context (`converse` skill). Change no paper, claim, "
-                    "contract, model or agenda file. Agenda changes (add, drop, reorder, a new slate) are planning: follow "
-                    "~/dotclaude/skills/agenda/SKILL.md, no request. If the human asks for committed work (write it up, "
-                    "prove it, restructure a section) or accepts your offer, load the `request` skill and "
-                    "record the commitment: `python3 ~/dotclaude/scripts/request.py record --session " +
-                    request.session_key(inp.get("session_id")) + " --slug <slug> --title \"<title>\" --scope \"<the scope agreed in the discussion, one or two sentences>\"` "
-                    "(it records the human's last prompt verbatim, with its attachments).\n")
+            if side_session(proj):
+                ctx += ("\nSide session (rw is running): discuss and probe freely with the project's context (`converse` "
+                        "skill, side-session rules). Write no .work or paper file and commit nothing: rw would revert it. "
+                        "Anything the human keeps (a capture, an agenda change, a commitment) goes to the inbox with "
+                        "`python3 ~/dotclaude/scripts/rwctl.py inbox add`; rw applies it at its next session. "
+                        "\"Stop rw\": run `rw stop` (or `rw stop --soon`).\n")
+            else:
+                ctx += ("\nConversation: discuss with the project's context (`converse` skill). Change no paper, claim, "
+                        "contract, model or agenda file. Agenda changes (add, drop, reorder, a new slate) are planning: follow "
+                        "~/dotclaude/skills/agenda/SKILL.md, no request. If the human asks for committed work (write it up, "
+                        "prove it, restructure a section) or accepts your offer, load the `request` skill and "
+                        "record the commitment: `python3 ~/dotclaude/scripts/request.py record --session " +
+                        request.session_key(inp.get("session_id")) + " --slug <slug> --title \"<title>\" --scope \"<the scope agreed in the discussion, one or two sentences>\"` "
+                        "(it records the human's last prompt verbatim, with its attachments).\n")
             cache, h = digest_cache(inp), memory_hash(proj)
             try:
                 old = cache.read_text().strip()
@@ -671,6 +713,13 @@ def post_agent(inp, proj):
     if isinstance(tokens, (int, float)) and tokens > 0:
         import budgets
         budgets.log(proj, stage_type, brief, role, int(tokens), inp.get("session_id", "-"))
+    req = rwctl.stop_request(proj) if (rwctl and os.environ.get("RW_LOOP")) else None
+    if req and req.get("when") == "round":
+        emit({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
+              "The human asked rw to stop at the next clean point. Do not start another dispatch or review round. "
+              "Finish the bookkeeping of the current round (reports committed, review log row, review_status.py), then "
+              "run /handoff context \"stopped on request\". rw then ends the loop."}})
+        return
     st = load_status(inp)
     used = context_tokens(st)
     if used is not None and used >= context_threshold(st):

@@ -20,7 +20,10 @@ Script: `C=~/dotclaude/scripts/capture.py`, agenda: `A=~/dotclaude/scripts/agend
 3. Ask with AskUserQuestion, `multiSelect: true`, one question per kind that has candidates, at most 4 options each and
    4 questions per call (more: a second call). Label: the item in at most 5 words. Description: the full line. Recommend
    nothing; the human ticks what to keep.
-4. Write only ticked items:
+4. Write only ticked items. In a side session (the session start says `rw` is running), write each ticked item to the
+   inbox instead, and nothing else: `python3 ~/dotclaude/scripts/rwctl.py inbox add --kind idea|question|decision|agenda --text "<line>" --session <id>`, a dead end as
+   `--kind deadend --text "<what> | <why>"`, the step 5 summary as `--kind summary --text "<the summary>"`; skip steps 5
+   and 6 (no file, no commit) and say that `rw` applies them at its next session. Otherwise:
    - idea or question: `python3 $C idea --text "<line>" --kind idea|question --session <session id>`
    - dead end: `python3 $C deadend --what "<what>" --why "<why>" --ref "<I-ID, C-ID or discussion>"`
    - decision: `python3 $C decision --title "<one line>" --reason "<one line>"`
