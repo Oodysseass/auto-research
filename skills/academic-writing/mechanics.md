@@ -17,6 +17,22 @@ A sentence that requires re-reading is a bad sentence.
 **One idea per sentence.**
 Do not join two distinct ideas with a conjunction if each idea can stand alone.
 Reserve longer sentences for cases where the relationship between clauses is the point.
+A claim together with its reason, its condition or its cost is one idea. Keep them in one
+sentence. Splitting them and dropping the connective is the main cause of text that does not
+flow (see "Tone and flow").
+
+**State, do not pronounce.**
+Every sentence states a fact, a definition, a step or a plan that the reader can check.
+No sentence is written to sound good, to land, or to be quoted.
+
+**Make the relation explicit.**
+The reader must never guess how a sentence relates to the one before it.
+Say it with a connective, with a subordinate clause, or by repeating the term that continues.
+
+**Commit.**
+Plain is not weak. A text that presents a result says what holds. A text that presents planned
+work says what the goal is, what is open, and where results can come from. It promises only
+what the author has decided to promise.
 
 **No unsound claims.**
 Do not write "clearly", "obviously", "it is easy to see" unless what follows is genuinely immediate from the previous sentence.
@@ -74,7 +90,8 @@ Content being present is not enough. It must also be presentable.
 The text must have a beat, both conceptually and as language.
 Conceptually, alternate intuition and formality: example, then definition, then consequence.
 As language, alternate short and long sentences. A run of long sentences tires the reader; a run of
-short ones reads as a list. Place a short sentence where a point must land.
+short ones reads as a list. A short sentence is for a fact that must not be missed. It is never
+a verdict, a slogan or a punchline, and it never closes a paragraph for effect.
 Use punctuation to pace the text: periods to stop, commas to breathe, colons to announce.
 The prose should be easy to read through in one pass, and pleasant to read aloud.
 
@@ -127,7 +144,116 @@ still a claim dressed as a phrase and should be "Separation" or "Comparison to G
 - **No parenthetical asides mid-sentence** unless they are single symbols or short standard abbreviations.
 - **Active voice preferred** in construction descriptions. Passive voice is acceptable in proof steps.
 - **Short sentences first.** A paragraph should generally start with its shortest sentence. Complexity builds within the paragraph.
+  This opening sentence says what the paragraph is about. It is a topic sentence, not a slogan.
 - **No hedging language** ("somewhat", "rather", "quite", "in a sense"). Either the claim holds or it does not.
+  An open question is not a hedge. State it once, as an open question, and say what will be done about it.
+
+---
+
+## Tone and flow
+
+Three failures, each with sentences from drafts that the author rejected (2026-11-27).
+The first draft was called "catchy and pompous and not humanly". Its rewrite overcorrected and
+was called "really weakly stated". The diagnoses are the assistant's reading of those two
+verdicts.
+
+### Pompous
+
+A pompous sentence has force and no content. It is written to impress.
+
+- **A verdict in place of a fact.** "Neither is what a deployment needs."
+  The reader cannot check it, and the paragraph loses nothing without it.
+- **An abstraction that acts.** "Practice has not waited for the theory."
+  Nobody does anything in this sentence. Name who did what:
+  "Protocol designers have already started to address these points."
+- **Content implied instead of stated.** "Deployed blockchains are judged on more."
+  More what? The plain version lists the items: censorship, latency, bandwidth.
+- **A sentence built to land.** A short sentence that closes a paragraph for effect, a colon
+  that reveals ("The price is latency: the confirmation depth grows with time."), a closing
+  slogan ("The four questions share one aim: a model whose theorems describe the protocol
+  that runs.").
+- **A verb that judges.** "The model also misdescribes the parties and the network."
+  Say what the model assumes and what is the case instead.
+- **Symmetry for effect.** "It gives every party the same fault assumption, while ... It gives
+  every party the same network, while ..."
+
+Test: delete the sentence. If no information is lost, it was decoration.
+Second test: if the sentence would work as a slide title, rewrite it.
+
+### No flow
+
+Text does not flow when each sentence stands alone and the reader has to work out whether
+the next one is a reason, an example, a contrast or a consequence.
+
+- **A claim cut from its reason.**
+  Rejected: "A leader is a single point of censorship and of delay. DAG-based protocols let
+  every validator propose in every round."
+  Accepted: "A leader is a single point of both censorship and delay, and DAG-based protocols
+  reduce its role, since every validator proposes a block in every round."
+- **A result cut from its cost.**
+  Rejected: "The client has only a clock. We give a confirmation rule that is safe and live in
+  this setting. The price is latency: the confirmation depth grows with time."
+  Accepted: "We give a confirmation rule that remains safe and live with the help of a clock,
+  at the cost of a latency that grows with time."
+- **A sentence that leans on the previous one for its grammar.**
+  "A protocol that confirms a transaction after an hour is live. So is a protocol in which a
+  single leader chooses the transactions of every block."
+- **A run of sentences of the same length and shape.** It reads as a list of pronouncements.
+
+Rule: after the first sentence of a paragraph, every sentence shows how it continues. Use
+"however", "therefore", "for example", "specifically", "furthermore", "lastly", or a clause
+with "since", "while", "although", "so that". A paragraph should read aloud as one line of
+thought.
+
+This does not license long sentences. Two or three clauses with a visible relation is the
+target. A sentence that needs re-reading is still a bad sentence.
+
+### Weak
+
+A weak text has content and no direction. It is what remains when the rhetoric is removed and
+nothing is put in its place.
+
+Rejected, from a paragraph that was meant to present planned work:
+"It is not known whether existential honesty suffices under partial synchrony [...]. It is also
+open whether parties with their own trust assumptions can be protected [...]. Models in which
+links differ in quality are a natural setting for these questions. Interoperability can be
+studied in the same way. [...] I would like to make this correspondence precise."
+
+What is wrong:
+
+- **No goal.** The paragraph lists open questions and never says what is to be achieved.
+- **No reason.** It does not say why the present state falls short.
+- **The same empty frame in every sentence.** "It is not known", "it is open", "it is unclear",
+  "can be studied". One such sentence that names the open items is fine. Five in a row say
+  nothing about where the work is going.
+- **Vague verbs.** "can be refined", "follows a similar idea", "resembles", "is a natural
+  setting for".
+- **Uncertainty on every sentence**, where it belongs on one.
+
+Accepted, after two more rounds with the author:
+"Recent work shows that changing an assumption leads to new results. CoBRA and existential
+honesty study validators that are rational instead of honest, and show which guarantees
+clients can still obtain [...]. Asymmetric trust is another assumption of this kind. Each party
+chooses whom it trusts, instead of all parties agreeing on a common threshold, which is easier
+to achieve in practice and is already how systems such as Stellar and Ripple operate. However,
+it remains underexplored in theory, especially in combination with rational validators."
+
+Rule for a paragraph that presents a claim or a direction of work:
+
+1. Open with the goal, the claim or the thesis of the paragraph.
+2. Give the evidence: what exists and what it obtained, with the works named.
+3. Say what specifically is missing or underexplored, and why it matters.
+4. Use active verbs with a named subject: "CoBRA and existential honesty study", "each party
+   chooses", "this PhD can contribute". Not "it is not known", sentence after sentence.
+
+Commit only to what the author has decided to commit to. An intermediate draft fixed the
+weakness with promises ("I will settle whether ...") that the author had not made, and it was
+rejected for that. A direction with named evidence is not weak. An invented promise is unsound.
+Whether plans are written in the first person depends on the document: papers use "we", and
+proposals are impersonal (`proposals.md`).
+
+Strength comes from the goal, the named limitation or evidence, and the active verb. It never
+comes from rhetoric. A pompous sentence and a weak sentence fail the same reader in opposite ways.
 
 ---
 
@@ -167,6 +293,10 @@ Not:
 - Section, subsection, or `\paragraph{}` titles phrased as sentences, claims, or rhetorical hooks
   (e.g. "Silent clients are the binding restriction", "What our setting changes"). A title is a
   noun phrase. See "Titles: sections, subsections, paragraphs" above.
+- Verdicts, slogans, colon reveals and closing punchlines. See "Tone and flow".
+- Abstractions as the subject of an action verb ("practice has not waited", "the price is paid").
+- Adjacent sentences with no stated relation.
+- Lists of open questions with no goal and no committed step.
 
 **Avoid this pattern:**
 > The key insight here is that [paraphrase of what was just said], which allows us to [thing that will be stated formally anyway].
@@ -208,3 +338,8 @@ No example may come from a single client or research project.
 - [ ] The model contains nothing that no result uses, and every assumption is stated explicitly.
 - [ ] Established objects use the notation of the bibliography.
 - [ ] Sentence lengths alternate; the text reads through in one pass.
+- [ ] No sentence is a verdict, a slogan or a punchline. Deleting any sentence loses information.
+- [ ] Every sentence after the first of its paragraph shows its relation to the previous one.
+- [ ] No claim is separated from its reason or its cost.
+- [ ] A paragraph of planned or claimed work opens with the goal, names the limitation or the
+      evidence, and uses active verbs. It promises nothing the author did not decide.

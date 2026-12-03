@@ -137,7 +137,7 @@ All hooks live in `hooks/rw_hooks.py`. Except the status line, they do nothing o
 
 ## 9. Writing and domain knowledge
 
-- `academic-writing` skill: mechanics (no hard sentence cap; avoid verbosity, keep rhythm), LaTeX conventions (llncs, `\Cref`, label prefixes, generic macro patterns), paper architecture (FC corpus rules), glossaries. Example slots are placeholders until prompt 02 Stage G fills them from the owner's papers.
+- `academic-writing` skill: mechanics (no hard sentence cap; avoid verbosity, keep rhythm), LaTeX conventions (llncs, `\Cref`, label prefixes, generic macro patterns), paper architecture (FC corpus rules), glossaries, tone and flow (pompous, no flow, weak, with rejected and accepted sentences), and a register for research proposals and research statements (`proposals.md`) that relaxes three mechanics rules. Example slots are placeholders until prompt 02 Stage G fills them from the owner's papers.
 - `domain` skill: filled by prompt 02 (corpus inventory, grounded per-paper notes, concept files, evidence-backed taste file, Stage G examples). Client material never enters it.
 - Project glossaries override global ones.
 
@@ -184,6 +184,7 @@ Decisions that changed the design, with reasons. Append new entries.
 18. Lint as the producer's pre-check with accepted findings, never arbitrated: two false lint findings recurred in all 7 lint runs, went to the arbiter twice and reached the human as a round-limit question. `tab.` was added to the label prefixes.
 19. One approval and one commit per thread: per-commit approval stopped the autopilot mid-thread, and the human wants only the end-of-thread commits on the shared branch.
 20. Usage shown per thread, and token logging from task notifications: agent dispatches became asynchronous, so the old hook never saw a token count and budgets never fired; the human wants to see what a thread costs (amends entry 6).
+21. Tone and flow rules and a register for proposals: drafts of a research proposal were rejected first as pompous, then as weakly stated; the rules record both failures with the rejected and the accepted sentences, and proposals get their own voice rules because a paper's rules made them read as a list of pronouncements.
 
 ## 13. Status
 
