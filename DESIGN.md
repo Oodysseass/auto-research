@@ -137,7 +137,7 @@ All hooks live in `hooks/rw_hooks.py`. Except the status line, they do nothing o
 
 ## 9. Writing and domain knowledge
 
-- `academic-writing` skill: mechanics (no hard sentence cap; avoid verbosity, keep rhythm), LaTeX conventions (llncs, `\Cref`, label prefixes, generic macro patterns), paper architecture (FC corpus rules), glossaries, tone and flow (pompous, no flow, weak, with rejected and accepted sentences), and a register for research proposals and research statements (`proposals.md`) that relaxes three mechanics rules. Example slots are placeholders until prompt 02 Stage G fills them from the owner's papers.
+- `academic-writing` skill: mechanics (no hard sentence cap; avoid verbosity, keep rhythm), LaTeX conventions (llncs, `\Cref`, label prefixes, generic macro patterns), paper architecture (FC corpus rules, plus the owner's own rules for presenting a protocol or construction: overview, components, glue, pseudocode as a program), glossaries, tone and flow (pompous, no flow, weak, with rejected and accepted sentences), and a register for research proposals and research statements (`proposals.md`) that relaxes three mechanics rules. Example slots are placeholders until prompt 02 Stage G fills them from the owner's papers.
 - `domain` skill: filled by prompt 02 (corpus inventory, grounded per-paper notes, concept files, evidence-backed taste file, Stage G examples). Client material never enters it.
 - Project glossaries override global ones.
 

@@ -251,6 +251,54 @@ Related work is compared by proof technique, and cited at the point of use: "we 
 techniques developed in the Backbone line of work [16]. We follow their definitions" (Velvet
 Path)
 
+## 12. Presenting a protocol or construction
+
+This section is the author's own rule (2026-12-07), not distilled from the corpus. It applies to
+every text that explains a protocol, a construction, a design or a long proof.
+
+**Completeness is not exposition.** A text can contain every rule of a protocol and still not
+explain it. The reader needs an order in which each sentence either maps to something they
+already hold, or opens one new question that the text closes soon after. Keep few such open
+questions at a time. A term that is used before the reader knows what it is for, an algorithm
+shown before its idea, and a list of rules without the reason for any of them are all failures
+of exposition, even if nothing is missing.
+
+**Present the construction more than once, at increasing depth.**
+1. *Overview.* The problem each mechanism answers, the idea, and how information flows between
+   the parties, in plain words. No formal definition yet. A technical term that will be made
+   precise later is written in `\emph{}` once, as a hint, with a pointer to where it is defined.
+   Include a walk through one typical run (the case without faults), step by step.
+2. *Components.* One at a time. For each: its purpose in one or two sentences, then its
+   structures and rules, then the pseudocode. A component that does not depend on another is
+   presented as independent, and the text says so.
+3. *Glue.* How the components connect: what one hands to the other, and in what order they run.
+
+Repetition between these passes is wanted. Unpacking a complex mechanism over several passes
+is not verbosity. Verbosity is saying the same thing at the same depth twice.
+
+**Introduce a term when it is needed.** Not earlier. Before a new object appears (a message
+type, a field, an index, a counter, a threshold), say what it is for. If a structure nests
+another (a message that carries signed statements about other data), give the reason for the
+nesting before its rules.
+
+**Say what the reader may skip.** If an algorithm contains lines that belong to a mechanism
+explained later, mark those lines and say that they can be skipped on a first reading.
+
+**Pseudocode is a program.** It must be readable by an outsider and not over-engineered.
+- The algorithms appear in the order of the exposition, each after the text that explains it.
+- Every state variable and constant is declared in the algorithm that owns it. No grab-bag
+  algorithm of unrelated state.
+- A function is shown in the algorithm where it is used.
+- The parts of a long function carry the same names as the steps of the prose.
+- No state that a predicate over existing state can replace, no parameter that is always the
+  same value, no two functions that differ in one branch.
+- Mathematical notation and sets are welcome. Machinery is not.
+
+**One letter per type.** Objects of one type are written with variations of one letter
+(`L`, `L'`, `L_0`, `L^+` for ledgers or blocks), never with unrelated letters (`P`, `Q`, `N`,
+`X` for four ledgers). The same data structure has the same notation in the prose, the
+pseudocode and the proofs. Prefer the notation that the author already uses in the project.
+
 ## 13. Anti-patterns
 
 Each of these appears in a published paper and reads as a weakness.
@@ -284,6 +332,10 @@ Each of these appears in a published paper and reads as a weakness.
 - [ ] Open questions and looseness stated explicitly in a remarks section.
 - [ ] One concrete numeric instantiation of the main coefficient or bound.
 - [ ] No "clearly", "obviously", "easy to see", "straightforward".
+- [ ] A protocol is presented in passes: overview with a typical run, then components, then glue.
+- [ ] No term, field or index appears before the sentence that says what it is for.
+- [ ] Algorithms follow the order of the text; state is declared where it is owned.
+- [ ] One letter per type of object, the same in prose, pseudocode and proofs.
 
 ## 15. Corpus and provenance
 
