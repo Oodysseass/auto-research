@@ -56,7 +56,8 @@ Prefixes `quick:` and `full:` override the default gate depth of a commitment.
   CLAUDE.md, .claude/           project instructions; never tracked by the project repo
   .work/                        its own git repo
     contract.md                 R-IDs (requirements), DL-IDs (deliverables; D-IDs are decision cards), N-IDs (out of scope, from the brief's G1 check rows), P-rows (position), each pointing to BRIEF or SoW lines; approval
-    model.md                    assumptions A1, A2, ... with labels
+    model.md                    assumptions A1, A2, ... with labels, kind, who can make each false, basis and necessity;
+                                utility and executors; the coverage table of adversary strategies
     glossary.md                 terms, macros, notation for this project
     claims.md                   registry: status draft | provisional | checked | verified | refuted | legacy-unverified
     threads.md                  the agenda, in priority order: exploring | committed | parked | done | dropped
@@ -99,8 +100,8 @@ Dispatched only by the orchestrator (main session). Shared rules in the `agent-p
 | Gate | Checks | By |
 |---|---|---|
 | G0 | compile, lint (em dashes, `\Cref` and unresolved targets, banned words, macros, labels, sentence headings, leftover author notes) | `scripts/lint_tex.py` |
-| G1 | brief, contract, scope, model, glossary, claim strength, position and out-of-scope checks | conformance-reviewer |
-| G2 | assumption audit, then proof check, then counterexample search; citation check where the brief names it | escalating ladder |
+| G1 | brief, contract, scope, model, glossary, claim strength, position and out-of-scope checks; results quoted with their named assumptions in abstract, introduction and conclusion | conformance-reviewer |
+| G2 | assumption audit (proof dependencies, then the assumptions themselves: who can make each false, basis of strategic conduct, excluded strategies, conceded limits), then proof check, then counterexample search (against the statement, then against its hypotheses and definitions); citation check where the brief names it | escalating ladder |
 | G3 | independent review | Codex (`gpt-6.1-sol`, high; highest effort for main results and deliverables), read-only sandbox |
 | G4 | writing style | style-reviewer |
 | G5 | human | per `approvals.md` |
@@ -138,6 +139,8 @@ All hooks live in `hooks/rw_hooks.py`. Except the status line, they do nothing o
 ## 9. Writing and domain knowledge
 
 - `academic-writing` skill: mechanics (no hard sentence cap; avoid verbosity, keep rhythm), LaTeX conventions (llncs, `\Cref`, label prefixes, generic macro patterns), paper architecture (FC corpus rules, plus the owner's own rules for presenting a protocol or construction: overview, components, glue, pseudocode as a program), glossaries, tone and flow (pompous, no flow, weak, with rejected and accepted sentences), and a register for research proposals and research statements (`proposals.md`) that relaxes three mechanics rules. Example slots are placeholders until prompt 02 Stage G fills them from the owner's papers.
+- `proof-writing` skill: how to find, state, write and check a proof. Its centre is the step before writing (the statement in plain form, the objects and the fact the argument is about, the invariants and the minimal set of lemmas); density, citations inside a proof, naming and endings come second. It holds the owner's corrections of proofs in his own words, the shape of the proofs he wrote by hand, per kind of proof the shape and the known failures (from the knowledge base, with quotes), the error types seen in practice, and how to apply a review finding without growing the proof. Lessons are stated generally and every example uses generic objects, so no client content enters it. The prover, theorem-writer, proof-checker and assumption-auditor load it; sections 5 to 7 of `paper-architecture.md` keep the corpus conventions.
+- `model-audit` skill: the checks on a model and on the fit between model, statements and headline claims. Every assumption has a kind, a party that can make it false, a basis and a necessity entry; conduct of rational parties is derived or argued; definitions list the strategies they leave out; named assumptions travel with each result into the abstract; conceded limits are checked against the hypotheses of other results; a coverage table has a row per class of adversary strategy. Written as questions with reasons and generic examples. The modeler, theorem-writer, assumption-auditor, counterexample-hunter, conformance-reviewer and exposition-writer load it.
 - `domain` skill: filled by prompt 02 (corpus inventory, grounded per-paper notes, concept files, evidence-backed taste file, Stage G examples). Client material never enters it.
 - Project glossaries override global ones.
 
@@ -185,6 +188,8 @@ Decisions that changed the design, with reasons. Append new entries.
 19. One approval and one commit per thread: per-commit approval stopped the autopilot mid-thread, and the human wants only the end-of-thread commits on the shared branch.
 20. Usage shown per thread, and token logging from task notifications: agent dispatches became asynchronous, so the old hook never saw a token count and budgets never fired; the human wants to see what a thread costs (amends entry 6).
 21. Tone and flow rules and a register for proposals: drafts of a research proposal were rejected first as pompous, then as weakly stated; the rules record both failures with the rejected and the accepted sentences, and proposals get their own voice rules because a paper's rules made them read as a list of pronouncements.
+22. A proof-writing skill, separate from the prose rules: proofs written by agents were correct but long and hard to follow, because writing started before the argument was known and review findings were answered with added text. The skill puts finding the short argument first and is written as judgment with reasons, because the owner rejected mechanical generalisations of his corrections.
+23. A model-audit skill, an extended assumption table and a coverage table: outside reviewers of an accepted paper found that a result rested on an assumption about rational parties that no equilibrium implied, that a hypothesis about honest parties could be made false by an adversary who delays progress, that the abstract quoted a bound without its assumption, and that a per-period budget left out saving. Every proof was correct. The assumption audit checked only that proofs used listed assumptions, the counterexample search discarded strategies that a hypothesis ruled out, and the claim-strength check looked at review status, not hypotheses. The domain notes already recorded that the assumption was not an equilibrium; nothing enforced it. That paper had never been run through the gates.
 
 ## 13. Status
 
@@ -193,4 +198,5 @@ Decisions that changed the design, with reasons. Append new entries.
 - Pilot: first run exposed the interaction problems (history entry 5). Rerun of the proof stages (false lemma, forced deadlock) pending; until reviewed, `verified` is not fully trusted and the owner reads results himself.
 - First real project migrated (a client project in a subfolder of a larger repo).
 - Known open issues at time of writing: template placeholder claim treated as real.
+- Not yet tried in a live project: the model audit (skill, assumption table columns, coverage table). Old three-column `model.md` files stay valid; the assumption audit reports the missing columns the next time the model or a statement changes. Not built: a script that rejects empty cells in the assumption and coverage tables.
 - Not started: prompt 02 (domain knowledge), migration of other projects.

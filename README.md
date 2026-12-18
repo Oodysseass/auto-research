@@ -198,7 +198,7 @@ rounds. If a session asks you about those, it is a bug.
 2. Intake picks the new-paper playbook and seeds the agenda: question, literature, refine question, model, properties,
    design, theorem statements, proofs, attacks and tightness, exposition, full review. Approve.
 3. `/agenda park the literature review` if you know the field; `/agenda add a thread: impossibility under partial synchrony, exploring`.
-4. Discuss the model. When it settles: "write the model up". Approve it when the summary comes; read the assumptions.
+4. Discuss the model. When it settles: "write the model up". Approve it when the summary comes; read the assumptions. Each one says what kind it is, who could make it false and why it may be assumed. Read first the ones the adversary could break, the ones about rational parties, and the rows of the coverage table marked open.
 5. `rw`. It works through the agenda and asks at decision points.
 6. New idea mid-project: discuss it, `/capture` it (it becomes an exploring thread), later `/agenda` commit it and move it up.
 
@@ -224,8 +224,8 @@ rounds. If a session asks you about those, it is a bug.
 | Check | What it looks at |
 |---|---|
 | G0 lint and build | em dashes, `\Cref`, banned words, macros, labels, headings; the paper compiles |
-| G1 conformance | the brief, contract, scope, model, glossary, claim strength, your position and out-of-scope rows |
-| G2 technical | assumptions used, the proof line by line, a counterexample search; citations where asked |
+| G1 conformance | the brief, contract, scope, model, glossary, claim strength, your position and out-of-scope rows; whether the abstract and introduction quote each result with its assumptions |
+| G2 technical | assumptions used, and whether each may be assumed (who can break it, why rational parties would behave so, what a definition leaves out); the proof line by line; a counterexample search against the statement and against its hypotheses; citations where asked |
 | G3 Codex | an independent second model, for main results and deliverables |
 | G4 style | your writing style (the `academic-writing` skill) |
 | G5 you | approvals per `.work/approvals.md` |

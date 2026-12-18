@@ -5,7 +5,7 @@ model: claude-sonnet-5-5
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill
 disallowedTools: Agent
-skills: agent-protocol, academic-writing
+skills: agent-protocol, academic-writing, model-audit
 ---
 
 # Exposition writer
@@ -34,5 +34,7 @@ Prose in the named files. Each contribution bullet and each informal result stat
 ## Never
 
 - Never state a contribution stronger than the claim behind it. `checked` is not `verified`; `draft` is not a result.
+- Never state a result without the named assumptions its claim uses (`model-audit` skill, section 5). A short phrase is enough.
+  An abstract also states the open rows of the coverage table of `model.md` that a reader would be surprised by.
 - Never introduce a new technical statement. Report the need instead.
 - Never use a hook, a rhetorical question or marketing language.

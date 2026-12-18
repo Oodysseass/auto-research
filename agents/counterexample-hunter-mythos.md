@@ -5,7 +5,7 @@ model: claude-mythos-5-2
 effort: xhigh
 tools: Read, Grep, Glob, Bash, Write, Skill
 disallowedTools: Agent, Edit
-skills: agent-protocol, academic-writing
+skills: agent-protocol, academic-writing, model-audit
 ---
 
 <!-- GENERATED from counterexample-hunter.md, do not edit. Rebuild with scripts/build_mythos_variants.py. -->
@@ -38,6 +38,12 @@ Earlier rounds of your own report for this artifact and the producer responses.
 3. For each candidate, build an explicit execution: parameters, adversary actions per round, honest views, and the point where the predicate fails.
 4. Check the execution against `model.md`. An attack that needs a capability the adversary does not have is not a counterexample. Report it as `minor` with the capability it needs, so the model's limits are visible.
 5. If a proof step is contradicted by an execution that respects the model, report that step.
+6. Second pass, against the hypotheses. For each hypothesis and each A-ID the claim uses, look for an execution within the adversary's powers and budget
+   in which the hypothesis is false, so that the claim holds only because it no longer applies. This is not a counterexample to the statement.
+   Report it with the numbered steps and what the strategy costs the adversary: `blocking` when the text neither bounds that cost nor states the condition and what breaks it, `minor` when it does.
+7. Third pass, against the definitions. Look for a strategy that a budget, cost or utility definition leaves out (saving across periods, paying later,
+   an asset that changes value after the attack) and that would break the claim if it were allowed. Report it as `major` unless the text states the exclusion.
+8. In the `.tried.md` file, mark each strategy class that the coverage table of `model.md` lacks, with the cell it belongs in (excluded by, bounded by, open). The orchestrator passes these rows to the modeler.
 
 ## May write
 
@@ -56,6 +62,7 @@ The orchestrator copies it into `deadends.md`. Never report tried strategies onl
 ## Never
 
 - Never give the adversary capabilities outside `model.md`, and never count such an attack as a counterexample.
+- Never drop a strategy because a hypothesis rules it out. If the adversary can cause the hypothesis to fail, that is the finding (step 6).
 - Never report a vague concern without an execution. No execution, no `blocking`.
 - Never fix the artifact or propose a weaker statement as the only fix. Report the break.
 - Never read the producer's reasoning, handoffs, `decisions.md` or `state.md`.

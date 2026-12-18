@@ -51,6 +51,13 @@ meaning, before first use. "Throughout this paper, 'by time t' means 'during (0,
 Guo, Ren, AFT 2021). Typical candidates: "computed at round r", "by round r", "at the
 beginning of round r", "in a round of S".
 
+**Say what kind of assumption each one is.** Setup, network and corruption assumptions are
+imported by citation. An assumption on what honest parties do beyond the protocol, on how
+rational parties choose, or on what a budget or a utility counts is stated by name, with its
+reason, in the model, and with the strategies it leaves out. An assumption on rational parties
+that is not proved as an equilibrium is called an assumption, and the model says which deviation
+it excludes and why it is reasonable. The `model-audit` skill has the checks.
+
 **Justify modelling choices once, in the direction that strengthens the result.** "As our main
 result is a lower bound, this only makes our result stronger." (PoSpace (In)security, FC 2025)
 
@@ -174,7 +181,9 @@ own lemma. "Lemma 9. B' exists. Proof. The genesis block satisfies the definitio
 Backbone, Lemma 7). Carry exact round arithmetic through: "received by party P at the beginning
 of round r' + 1" (On-Chain Timestamps)
 
-**Without loss of generality** is justified, never bare. "Without loss of generality, we may
+**Without loss of generality** is justified, never bare, except for a relabelling of objects
+that the statement treats alike (two parties, two rounds ordered as r_1 <= r_2), which needs no
+justification. "Without loss of generality, we may
 assume that n is even; otherwise, Z puts one node to sleep throughout the execution"
 (Availability-Accountability Dilemma)
 
@@ -233,6 +242,10 @@ framework is not appropriate for such an analysis." (Byzantine Generals in the P
 Setting, FC 2023). Admit looseness and say why: "we give an upper bound rather than an exact
 recurrence in the critical region" (Gaži, Ren, Russell, CRYPTO 2023)
 
+A limit is a power given to the adversary. When a remark concedes one ("we do not bound this
+delay"), check it against the hypotheses of every other result before writing it, and say in the
+remark what it costs the adversary if a result depends on it.
+
 Conjectures are labelled as such and kept out of theorems: "we conjecture that the bound
 y − 2z cannot be substantially increased" (Mining in Logarithmic Space)
 
@@ -242,6 +255,11 @@ Contributions: a short paragraph, then a numbered list of "We <verb>" items with
 pointers. "(1) We put forth the first light client for lazy blockchains ... (2) We show our
 system is complete, sound, and succinct with reduction-based proofs (Section 5)" (Lazy
 Blockchains)
+
+A result is quoted with its named assumptions wherever it appears: abstract, introduction,
+contribution list, conclusion. A short phrase is enough. A reader of the abstract alone must not
+be able to state the result more strongly than the theorem does. The abstract also states the
+limits that would surprise a reader: what is lost for good, what a patient adversary can do.
 
 Give one concrete numeric instantiation of the main result, not only asymptotics. "our upper
 and lower bounds are within 90 seconds of each other for 1-hour settlement assuming 10 second
@@ -330,6 +348,9 @@ Each of these appears in a published paper and reads as a weakness.
 - [ ] Boundary cases (genesis, empty range, first round) handled in one visible line each.
 - [ ] Attack stated as a named definition with numbered steps; tightness stated as a theorem.
 - [ ] Open questions and looseness stated explicitly in a remarks section.
+- [ ] Every assumption has a kind and a reason; none is the adversary's to break without a stated cost.
+- [ ] Abstract and contributions carry the named assumptions of each result, and the surprising limits.
+- [ ] Each conceded limit checked against the hypotheses of the other results.
 - [ ] One concrete numeric instantiation of the main coefficient or bound.
 - [ ] No "clearly", "obviously", "easy to see", "straightforward".
 - [ ] A protocol is presented in passes: overview with a typical run, then components, then glue.

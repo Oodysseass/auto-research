@@ -36,7 +36,34 @@ Point to `glossary.md` for terms and macros.>
 ## Assumptions
 
 One row per assumption. A proof step that uses something not listed here is model drift.
+The columns after the label follow the `model-audit` skill, sections 1, 2, 3 and 7. No cell is left empty.
 
-| ID | Statement | LaTeX label |
+- Kind: setup, network, corruption, honest conduct, strategic conduct, or accounting.
+- False if: who can make it false (nobody, environment, honest parties, adversary), and for the adversary, by which strategy and at what cost.
+- Basis: standard with a citation, derived with its C-ID, or assumed with a pointer to the argument.
+- Needed: the attack, impossibility result or cited theorem that shows it is needed, or `open`.
+
+| ID | Statement | LaTeX label | Kind | False if | Basis | Needed |
+|---|---|---|---|---|---|---|
+| A1 | <one line> | <asm.name or none> | <kind> | <who, how, cost> | <standard [cite] / derived C-ID / assumed, see ...> | <C-ID / [cite, Thm n] / open> |
+
+## Utility and executors
+
+For models with rational parties, payments or penalties. Write "None" otherwise.
+
+Utility counts: <terms>. Utility omits: <what a party gains or loses in practice that the utility leaves out>.
+
+Excluded by definition: <strategies that a budget, cost or utility definition leaves out, and where the text says so>.
+
+| Rule the proofs invoke | Executed by | Why that party does it |
 |---|---|---|
-| A1 | <one line> | <asm.name or none> |
+| <penalty, payment, relay, timeout> | <party> | <honest by assumption A-ID / gains by C-ID / assumed, stated in the text> |
+
+## Coverage
+
+One row per class of adversary strategies (`model-audit` skill, section 8). Each row has exactly one of the last three cells filled.
+Rows are added by the modeler and by the counterexample search, and are never deleted.
+
+| Strategy | Excluded by | Bounded by | Open, stated in |
+|---|---|---|---|
+| <one line> | <A-ID> | <C-ID> | <label of the remark or section> |

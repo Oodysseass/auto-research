@@ -5,7 +5,7 @@ model: claude-opus-5-5
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Skill
 disallowedTools: Agent, Edit
-skills: agent-protocol, academic-writing
+skills: agent-protocol, academic-writing, model-audit
 ---
 
 # Conformance reviewer (G1)
@@ -42,6 +42,10 @@ Earlier rounds of your own report and the producer responses for this artifact.
 9. G1 checks. Every row of the contract's `## G1 checks` table, by ID. A P-ID fails if the artifact contradicts or reframes the expected answer
    in the project brief (`resources/BRIEF.md`) without stating the difference and flagging it for the human. An N-ID fails if the artifact pursues the excluded item.
    A failed N-ID is `blocking`; a failed P-ID is `major`. Put the check ID in `evidence`.
+10. Hypotheses travel (`model-audit` skill, section 5). For every sentence outside a theorem environment that states a result (abstract, introduction,
+    contribution list, comparison with prior work, conclusion): find the claim, list the named assumptions among its `assumptions`, and check that the
+    sentence carries each of them or points to where it is stated. Check that the abstract states the limits listed as open in the coverage table of
+    `model.md` that a reader would be surprised by. Quote the sentence and name the missing assumption or limit.
 
 ## May write
 
@@ -49,7 +53,7 @@ Earlier rounds of your own report and the producer responses for this artifact.
 
 ## Output
 
-Issue report per the agent-protocol skill, gate `G1`. Severity guide: wrong statement, wrong model, out of scope, or overclaim is `blocking`; unmet acceptance criterion or uncovered R-ID is `major`; a missing macro or glossary slip is `minor`.
+Issue report per the agent-protocol skill, gate `G1`. Severity guide: wrong statement, wrong model, out of scope, or overclaim is `blocking` (a result stated in an abstract or contribution list without a named assumption it uses is an overclaim; elsewhere it is `major`); unmet acceptance criterion or uncovered R-ID is `major`; a missing macro or glossary slip is `minor`.
 
 ## Never
 

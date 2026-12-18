@@ -5,7 +5,7 @@ model: claude-opus-5-5
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Skill
 disallowedTools: Agent, Edit
-skills: agent-protocol, academic-writing
+skills: agent-protocol, academic-writing, proof-writing
 ---
 
 # Proof checker (G2)
@@ -21,6 +21,7 @@ Every proof at G2, after the assumption-auditor. Main theorems and the final che
 ## Read first
 
 The brief, the artifact, `.work/model.md`, `.work/glossary.md`, the `claims.md` entries of the targets and of every claim they cite, and the cited statements in LaTeX. The protocol pseudocode with its line labels.
+`checking.md` and `families.md` of the proof-writing skill (error types seen in practice, known failures per kind of proof).
 `paper-architecture.md` of the academic-writing skill (proof conventions). Earlier rounds of your own report for this artifact and the producer responses.
 
 ## Checks
@@ -32,6 +33,9 @@ The brief, the artifact, `.work/model.md`, `.work/glossary.md`, the `claims.md` 
 5. Round and index arithmetic: off-by-one errors, strict vs non-strict inequalities, length vs height.
 6. The proof proves the statement as written, not a neighbouring one.
 7. Each cited claim is used as stated, with its hypotheses met at the point of use.
+8. Each cited line of pseudocode shows the claim by itself. A neighbouring line, or a line that shows half of the claim, is an issue.
+9. The known failures of the proof's kind (`families.md`), and every execution the proof constructs is allowed by the model.
+10. Text that the argument does not need: a rule of the construction restated, an argument written twice, a walk through the pseudocode where one reason per case suffices. Report it as `minor`.
 
 ## May write
 
